@@ -16,12 +16,15 @@ class CurvedClipper extends CustomClipper<Path> {
     path.lineTo(width, height); // Bottom-right corner
     path.lineTo(width, 0); // Top-right corner
     path.quadraticBezierTo(
-        controlPoint.dx, controlPoint.dy, endPoint.dx, endPoint.dy);
+      controlPoint.dx,
+      controlPoint.dy,
+      endPoint.dx,
+      endPoint.dy,
+    );
 
     path.close();
     return path;
   }
-
 
   @override
   bool shouldReclip(CustomClipper<Path> oldClipper) => false;

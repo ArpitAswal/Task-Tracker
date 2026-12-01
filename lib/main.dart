@@ -62,9 +62,11 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (_) {
             final provider = ThemeProvider();
-            unawaited(provider.initialize().catchError((Object e) {
-              debugPrint('ThemeProvider init error: $e');
-            }));
+            unawaited(
+              provider.initialize().catchError((Object e) {
+                debugPrint('ThemeProvider init error: $e');
+              }),
+            );
             return provider;
           },
         ),
@@ -73,9 +75,11 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (_) {
             final provider = LocaleProvider();
-            unawaited(provider.initialize().catchError((Object e) {
-              debugPrint('LocaleProvider init error: $e');
-            }));
+            unawaited(
+              provider.initialize().catchError((Object e) {
+                debugPrint('LocaleProvider init error: $e');
+              }),
+            );
             return provider;
           },
         ),
@@ -84,9 +88,11 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (_) {
             final provider = AuthProvider();
-            unawaited(provider.initialize().catchError((Object e) {
-              debugPrint('AuthProvider init error: $e');
-            }));
+            unawaited(
+              provider.initialize().catchError((Object e) {
+                debugPrint('AuthProvider init error: $e');
+              }),
+            );
             return provider;
           },
           lazy: false, // This forces the provider to instantiate immediately
@@ -95,9 +101,11 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (_) {
             final provider = TaskProvider();
-            unawaited(provider.initialize().catchError((Object e) {
-              debugPrint('TaskProvider init error: $e');
-            }));
+            unawaited(
+              provider.initialize().catchError((Object e) {
+                debugPrint('TaskProvider init error: $e');
+              }),
+            );
             return provider;
           },
         ),

@@ -15,6 +15,7 @@ class TaskFilterState {
   final DateFilterPreset datePreset;
   final DateTimeRange? customDateRange;
   final CompletionTimeStatus timeStatus;
+  final String? sortBy;
 
   const TaskFilterState({
     this.selectedPriorities = const {},
@@ -22,6 +23,7 @@ class TaskFilterState {
     this.datePreset = DateFilterPreset.all,
     this.customDateRange,
     this.timeStatus = CompletionTimeStatus.all,
+    this.sortBy,
   });
 
   /// Check if any filter criterion is active
@@ -29,7 +31,8 @@ class TaskFilterState {
       selectedPriorities.isNotEmpty ||
       selectedCategories.isNotEmpty ||
       datePreset != DateFilterPreset.all ||
-      timeStatus != CompletionTimeStatus.all;
+      timeStatus != CompletionTimeStatus.all ||
+      sortBy != null;
 
   /// Count of active filter facets
   int get activeFilterCount {
@@ -38,6 +41,7 @@ class TaskFilterState {
     if (selectedCategories.isNotEmpty) count += selectedCategories.length;
     if (datePreset != DateFilterPreset.all) count += 1;
     if (timeStatus != CompletionTimeStatus.all) count += 1;
+    if (sortBy != null) count += 1;
     return count;
   }
 
@@ -52,6 +56,8 @@ class TaskFilterState {
     DateTimeRange? customDateRange,
     bool clearCustomDateRange = false,
     CompletionTimeStatus? timeStatus,
+    String? sortBy,
+    bool clearSortBy = false,
   }) {
     return TaskFilterState(
       selectedPriorities: selectedPriorities ?? this.selectedPriorities,
@@ -61,6 +67,7 @@ class TaskFilterState {
           ? null
           : (customDateRange ?? this.customDateRange),
       timeStatus: timeStatus ?? this.timeStatus,
+      sortBy: clearSortBy ? null : (sortBy ?? this.sortBy),
     );
   }
 
@@ -96,6 +103,11 @@ class TaskFilterState {
     return copyWith(timeStatus: CompletionTimeStatus.all);
   }
 
+  /// Return new state with sortBy cleared
+  TaskFilterState resetSortBy() {
+    return copyWith(clearSortBy: true);
+  }
+
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
@@ -104,7 +116,8 @@ class TaskFilterState {
         _setEquals(selectedCategories, other.selectedCategories) &&
         datePreset == other.datePreset &&
         customDateRange == other.customDateRange &&
-        timeStatus == other.timeStatus;
+        timeStatus == other.timeStatus &&
+        sortBy == other.sortBy;
   }
 
   @override
@@ -114,6 +127,7 @@ class TaskFilterState {
     datePreset,
     customDateRange,
     timeStatus,
+    sortBy,
   );
 
   static bool _setEquals<T>(Set<T> a, Set<T> b) {

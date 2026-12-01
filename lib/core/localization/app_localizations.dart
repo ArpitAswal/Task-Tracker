@@ -390,6 +390,8 @@ class AppLocalizations {
       "created_date": "Created Date",
       "finished_date": "Finished Date",
       "this_week": "This Week",
+      "this_month": "This Month",
+      "custom": "Custom",
       "custom_range": "Custom Range",
       "time_status": "Time Status",
       "sort_by": "Sort By",
@@ -397,6 +399,13 @@ class AppLocalizations {
       "sort_created_date": "Created Date",
       "sort_priority": "Priority",
       "apply": "Apply",
+      "no_pending_tasks": "No pending tasks yet",
+      "no_pending_tasks_desc":
+          "Tap the + button below to create your first task.",
+      "no_completed_tasks": "No completed tasks yet",
+      "no_completed_tasks_desc":
+          "Complete a pending task to see your progress here.",
+      "task_toggle_failed": "Could not update task status. Please try again.",
     },
 
     'hi': {
@@ -771,6 +780,8 @@ class AppLocalizations {
       "created_date": "बनाने की तिथि",
       "finished_date": "पूर्ण होने की तिथि",
       "this_week": "इस सप्ताह",
+      "this_month": "इस माह",
+      "custom": "कस्टम",
       "custom_range": "कस्टम अवधि",
       "time_status": "समय स्थिति",
       "sort_by": "क्रमबद्ध करें",
@@ -778,6 +789,13 @@ class AppLocalizations {
       "sort_created_date": "बनाने की तिथि",
       "sort_priority": "प्राथमिकता",
       "apply": "लागू करें",
+      "no_pending_tasks": "अभी कोई लंबित कार्य नहीं है",
+      "no_pending_tasks_desc": "अपना पहला कार्य बनाने के लिए नीचे + बटन दबाएं।",
+      "no_completed_tasks": "अभी कोई पूर्ण कार्य नहीं है",
+      "no_completed_tasks_desc":
+          "अपनी प्रगति यहाँ देखने के लिए कोई लंबित कार्य पूरा करें।",
+      "task_toggle_failed":
+          "कार्य स्थिति अपडेट नहीं हो सकी। कृपया पुनः प्रयास करें।",
     },
   };
 

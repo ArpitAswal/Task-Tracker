@@ -508,6 +508,27 @@ class MessageUtils {
     );
   }
 
+  /// Show an error toast using a pre-captured [OverlayState].
+  ///
+  /// Safe to call after async gaps when the triggering widget may unmount.
+  /// [resolvedMessage] should already be translated.
+  static void showErrorToastWithOverlay(
+    OverlayState overlay,
+    String resolvedMessage, {
+    Duration? duration,
+  }) {
+    _MessageManager.instance.show(
+      overlay: overlay,
+      config: MessageConfig(
+        message: resolvedMessage,
+        type: MessageType.error,
+        duration: duration ?? const Duration(seconds: 4),
+      ),
+      displayMessage: resolvedMessage,
+      channel: _Channel.toast,
+    );
+  }
+
   // --------------------------------------------------------------------------
   // INTERNAL
   // --------------------------------------------------------------------------

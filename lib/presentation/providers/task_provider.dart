@@ -380,31 +380,38 @@ class TaskProvider with ChangeNotifier {
 
     final previousTasks = List<TaskModel>.of(_tasks);
     try {
+      final now = DateTime.now();
       final task = TaskModel(
         id: _uuid.v4(),
         title: title,
         description: description,
         userId: _userId!,
-        startDate: DateTime.now(),
+        startDate: startDate ?? now,
         endDate: endDate,
         priority: priority,
         reminderAt: reminderAt,
         category: category,
-        createdAt: DateTime.now(),
+        createdAt: now,
         completedAt: null,
         isCompleted: false,
       );
 
-      // Optimistic update for instant UI feedback
+      // Optimistic update so pending/filtered lists reflect the new task immediately.
       _tasks = [task, ..._tasks];
       notifyListeners();
 
-      // Save to Firestore.
+      // Persist to Firestore (and offline cache).
       await _taskRepository.createTask(task);
       debugPrint('createTask: Successfully created task: ${task.id}');
 
+      // Scheduling local reminders is non-fatal: keep the saved task even if
+      // OS notification scheduling fails.
       if (task.hasReminder) {
-        await NotificationService.scheduleTaskReminder(task);
+        try {
+          await NotificationService.scheduleTaskReminder(task);
+        } catch (e) {
+          debugPrint('createTask: Reminder schedule failed: $e');
+        }
       }
       return true;
     } catch (e) {
@@ -438,7 +445,7 @@ class TaskProvider with ChangeNotifier {
       final bool newlyIncomplete =
           oldTask.isCompleted && !updatedTask.isCompleted;
 
-      // Optimistic update
+      // Optimistic update in memory so filtered/sorted tabs update immediately.
       if (oldTaskIndex != -1) {
         _tasks = List<TaskModel>.of(_tasks)..[oldTaskIndex] = updatedTask;
         notifyListeners();
@@ -447,12 +454,22 @@ class TaskProvider with ChangeNotifier {
       await _taskRepository.updateTask(updatedTask);
       debugPrint('updateTask: Successfully updated task: ${updatedTask.id}');
 
+      // Secondary counter, notification, and streak updates are isolated so a
+      // failure there never rolls back a committed Firestore task update.
       if (newlyCompleted) {
-        await _taskRepository.completedTaskCount(updatedTask.userId, true);
+        try {
+          await _taskRepository.completedTaskCount(updatedTask.userId, true);
+        } catch (e) {
+          debugPrint('updateTask: Failed to increment completedTaskCount: $e');
+        }
         await NotificationService.cancelTaskReminder(updatedTask.id);
         onTaskCompleted?.call();
       } else if (newlyIncomplete) {
-        await _taskRepository.completedTaskCount(updatedTask.userId, false);
+        try {
+          await _taskRepository.completedTaskCount(updatedTask.userId, false);
+        } catch (e) {
+          debugPrint('updateTask: Failed to decrement completedTaskCount: $e');
+        }
         if (updatedTask.hasReminder) {
           await NotificationService.scheduleTaskReminder(updatedTask);
         }
@@ -512,58 +529,57 @@ class TaskProvider with ChangeNotifier {
   // TOGGLE OPERATIONS
   // ============================================================================
 
-  Future<void> toggleTaskStatus(String taskId) async {
+  /// Toggle completion status of a task and synchronize streaks/reminders.
+  /// Returns `true` if persisted successfully, `false` otherwise.
+  Future<bool> toggleTaskStatus(String taskId) async {
     try {
       final index = _tasks.indexWhere((task) => task.id == taskId);
-      if (index != -1) {
-        final task = _tasks[index];
-        final toggledTask = TaskModel(
-          id: task.id,
-          title: task.title,
-          description: task.description,
-          endDate: task.endDate,
-          userId: task.userId,
-          isCompleted: !task.isCompleted,
-          createdAt: task.createdAt,
-          priority: task.priority,
-          startDate: task.startDate,
-          reminderAt: task.reminderAt,
-          category: task.category,
-          completedAt: !task.isCompleted ? DateTime.now() : null,
-        );
+      if (index == -1) {
+        _setError('Task not found');
+        return false;
+      }
 
-        // APP FLOW: updateTask handles local save & firestore background sync
-        await updateTask(updatedTask: toggledTask);
-        debugPrint(
-          'toggleTaskStatus: Successfully toggled task status for: $taskId',
-        );
+      final task = _tasks[index];
+      final nextCompleted = !task.isCompleted;
+      // Preserve existing task metadata via copyWith while setting or clearing completedAt.
+      final toggledTask = task.copyWith(
+        isCompleted: nextCompleted,
+        completedAt: nextCompleted ? DateTime.now() : null,
+        clearCompletedAt: !nextCompleted,
+      );
 
-        if (!toggledTask.isCompleted && task.completedAt != null) {
-          final now = DateTime.now();
-          if (task.completedAt!.year == now.year &&
-              task.completedAt!.month == now.month &&
-              task.completedAt!.day == now.day) {
-            final completedToday = completedTasks
-                .where(
-                  (t) =>
-                      t.id != taskId &&
-                      t.completedAt != null &&
-                      t.completedAt!.year == now.year &&
-                      t.completedAt!.month == now.month &&
-                      t.completedAt!.day == now.day,
-                )
-                .toList();
+      final success = await updateTask(updatedTask: toggledTask);
+      if (!success) return false;
 
-            if (completedToday.isEmpty) {
-              onTaskIncomplete?.call(false);
-            } else {
-              onTaskIncomplete?.call(true);
-            }
-          }
+      debugPrint(
+        'toggleTaskStatus: Successfully toggled task status for: $taskId',
+      );
+
+      // Reverse today's streak only when a task completed today is marked incomplete.
+      if (!toggledTask.isCompleted && task.completedAt != null) {
+        final now = DateTime.now();
+        if (task.completedAt!.year == now.year &&
+            task.completedAt!.month == now.month &&
+            task.completedAt!.day == now.day) {
+          final completedToday = completedTasks
+              .where(
+                (t) =>
+                    t.id != taskId &&
+                    t.completedAt != null &&
+                    t.completedAt!.year == now.year &&
+                    t.completedAt!.month == now.month &&
+                    t.completedAt!.day == now.day,
+              )
+              .toList();
+
+          onTaskIncomplete?.call(completedToday.isNotEmpty);
         }
       }
+      return true;
     } catch (e) {
+      _setError(e.toString());
       debugPrint('toggleTaskStatus: Error toggling task status: $e');
+      return false;
     } finally {
       notifyListeners();
     }
@@ -741,6 +757,16 @@ class TaskProvider with ChangeNotifier {
     }
   }
 
+  void resetFilterSort({required bool isCompletedTab}) {
+    if (isCompletedTab) {
+      _completedFilterState = _completedFilterState.resetSortBy();
+    } else {
+      _pendingFilterState = _pendingFilterState.resetSortBy();
+    }
+    _sortBy = 'dueDate';
+    notifyListeners();
+  }
+
   void setFilter(TaskFilter filter) {
     _currentFilter = filter;
     notifyListeners();
@@ -823,6 +849,8 @@ class TaskProvider with ChangeNotifier {
   }
 
   void setTabViewIndex(int ind) {
+    // Avoid redundant rebuilds when TabController fires multiple events for the same tab.
+    if (_tabviewIndex == ind) return;
     _tabviewIndex = ind;
     notifyListeners();
   }
@@ -846,6 +874,8 @@ class TaskProvider with ChangeNotifier {
       _errorMessage = null;
       _userId = null;
       _currentFilter = TaskFilter.all;
+      _sortBy = 'dueDate';
+      _tabviewIndex = 0;
       _pendingFilterState = const TaskFilterState();
       _completedFilterState = const TaskFilterState();
       _drawerIndex.value = 0;

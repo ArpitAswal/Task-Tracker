@@ -16,6 +16,7 @@ class AddTaskSheet extends StatefulWidget {
   final String popupTitle;
   final TaskModel? task;
   final bool isBottomSheet;
+
   /// ✨ Optional task for editing
   final TaskProvider provider;
 
@@ -51,7 +52,9 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
     _descriptionController = TextEditingController(text: task?.description);
 
     final now = DateTime.now();
-    _selectedDate = task?.endDate ?? now;
+    // Default new tasks to +2h from now so tapping Create right away never
+    // fails the future-due-date validation, and reminder defaults to +1h.
+    _selectedDate = task?.endDate ?? now.add(const Duration(hours: 2));
     _reminderAt =
         task?.reminderAt ?? _selectedDate.subtract(const Duration(hours: 1));
     _hasReminder = task?.reminderAt != null;
@@ -59,7 +62,13 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
     _priority = task?.priority ?? TaskPriority.medium;
     _category = task?.category ?? TaskCategory.other;
 
-    context.read<TaskProvider>().clearError();
+    // Defer clearing stale field errors until after initState so Provider
+    // never invokes notifyListeners() synchronously during the initial build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        widget.provider.clearError();
+      }
+    });
   }
 
   @override
@@ -100,17 +109,29 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
         l10n?.translate('reminder_passed') ?? "Reminder time passed",
       );
       valid = false;
+    } else if (_hasReminder && !_reminderAt.isBefore(_selectedDate)) {
+      context.showErrorToast(
+        l10n?.translate('reminder_out') ??
+            "Reminder time must be before task finish time",
+      );
+      valid = false;
     }
 
     return valid;
   }
 
   Future<DateTime?> _pickDate(DateTime initialDate) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    // Clamp initialDate >= firstDate so editing an overdue task never triggers
+    // showDatePicker's initialDate assertion.
+    final safeInitialDate = initialDate.isBefore(today) ? today : initialDate;
+
     return showDatePicker(
       context: context,
-      initialDate: initialDate,
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+      initialDate: safeInitialDate,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 365)),
       builder: (context, child) {
         return Theme(
           data: ThemeData().copyWith(
@@ -128,7 +149,10 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
             datePickerTheme: DatePickerThemeData(
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24.0),
-                side: BorderSide(color: context.colorScheme.primary, width: 2.0),
+                side: BorderSide(
+                  color: context.colorScheme.primary,
+                  width: 2.0,
+                ),
               ),
               cancelButtonStyle: context.theme.textButtonTheme.style,
               confirmButtonStyle: context.theme.textButtonTheme.style,
@@ -136,7 +160,10 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
           ),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600.0, maxHeight: 700.0),
+              constraints: const BoxConstraints(
+                maxWidth: 600.0,
+                maxHeight: 700.0,
+              ),
               child: child!,
             ),
           ),
@@ -167,7 +194,10 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
             timePickerTheme: TimePickerThemeData(
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24.0),
-                side: BorderSide(color: context.colorScheme.primary, width: 2.0),
+                side: BorderSide(
+                  color: context.colorScheme.primary,
+                  width: 2.0,
+                ),
               ),
               cancelButtonStyle: context.theme.textButtonTheme.style,
               confirmButtonStyle: context.theme.textButtonTheme.style,
@@ -187,19 +217,23 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
   Future<void> _submit() async {
     if (!_validate()) return;
 
-    // Before saving a reminder, warn the user about any OS-level blockers that
-    // could make the notification look "broken" later.
-    await _prepareReminderReliabilityChecks();
-    if (!mounted) return;
+    // Only check notification/battery settings when the user opted into a reminder.
+    if (_hasReminder) {
+      await _prepareReminderReliabilityChecks();
+      if (!mounted) return;
+    }
 
     final isEditing = widget.task != null;
     final title = _titleController.text.trim();
     final description = _descriptionController.text.trim();
+    final navigator = Navigator.of(context);
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final successMsg =
+        l10n?.translate(isEditing ? 'task_update' : 'task_create') ??
+        (isEditing ? 'Task Updated Successfully' : 'Task Created Successfully');
 
     final Future<bool> operation;
-    Navigator.of(context).pop();
     if (isEditing) {
-      // Create updated task copy
       final updatedTask = widget.task!.copyWith(
         title: title,
         description: description,
@@ -222,20 +256,25 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
       );
     }
 
+    // Keep the sheet mounted while LoadingOverlay runs so context remains valid,
+    // then dismiss and show toast on the captured root overlay.
     final success = await context.withLoading(
       message: isEditing
           ? (l10n?.translate('updating_task') ?? 'Updating Task...')
           : (l10n?.translate('creating_task') ?? 'Creating Task...'),
-      future: Future.delayed(const Duration(seconds: 1), () => operation),
+      future: operation,
     );
 
     if (!mounted) return;
 
     if (success) {
-      context.showSuccessToast(isEditing ? 'task_update' : 'task_create');
+      navigator.pop();
+      MessageUtils.showSuccessToastWithOverlay(overlay, successMsg);
     } else {
       debugPrint("# AppError:---> ${widget.provider.errorMessage}");
-      context.showErrorToast(widget.provider.errorMessage ?? '');
+      context.showErrorToast(
+        widget.provider.errorMessage ?? 'unexpected_error',
+      );
     }
   }
 
@@ -292,180 +331,236 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
     final theme = Theme.of(context);
     final lineColor = theme.colorScheme.primary;
 
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: context.isCompact ? double.infinity : 540,
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 16),
-            _Header(title: widget.popupTitle, color: lineColor),
-            const SizedBox(height: 12),
-
-            Consumer<TaskProvider>(
-              builder: (_, provider, __) {
-                return _TaskTextField(
-                  controller: _titleController,
-                  label: l10n?.taskTitleLabel ?? "Task Label",
-                  error: provider.titleError,
-                  maxLength: 40,
-                );
-              },
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // PopupItemLauncher animates from the circular FAB (~48dp); skip
+          // laying out wide form rows during transient <160dp Hero frames.
+          if (constraints.maxWidth < 160) {
+            return const SizedBox.shrink();
+          }
+          return Padding(
+            padding: EdgeInsets.only(
+              left: context.horizontalPadding,
+              right: context.horizontalPadding,
+              bottom: MediaQuery.viewInsetsOf(context).bottom + 16,
             ),
-
-            const SizedBox(height: 12),
-
-            Consumer<TaskProvider>(
-              builder: (_, provider, __) {
-                return _TaskTextField(
-                  controller: _descriptionController,
-                  label: l10n?.taskDescriptionLabel ?? "Description Label",
-                  error: provider.descriptionError,
-                  maxLength: 80,
-                );
-              },
-            ),
-
-            const SizedBox(height: 12),
-            _PriorityDropdown(
-              value: _priority,
-              onChanged: (v) => setState(() => _priority = v),
-            ),
-            const SizedBox(height: 12),
-            _CategoryDropdown(
-              value: _category,
-              onChanged: (v) => setState(() => _category = v),
-            ),
-
-            const SizedBox(height: 16),
-
-            Row(
-              children: [
-                _CompactPickerTile(
-                  title: l10n?.translate('due_date') ?? 'Due Date',
-                  value: DateFormat('MMM dd, yyyy').format(_selectedDate),
-                  icon: Icons.calendar_today,
-                  onTap: () async {
-                    final picked = await _pickDate(_selectedDate);
-                    if (picked != null && mounted) {
-                      setState(() {
-                        _selectedDate = picked.copyWith(
-                            hour: _selectedDate.hour, minute: _selectedDate.minute);
-                      });
-                    }
-                  },
-                ),
-                const SizedBox(width: 12),
-                _CompactPickerTile(
-                  title: l10n?.translate('finish_time') ?? 'End Of Task Time',
-                  value: TimeOfDay.fromDateTime(_selectedDate).format(context),
-                  icon: Icons.access_time,
-                  onTap: () async {
-                    final picked = await _pickTime(TimeOfDay.fromDateTime(_selectedDate));
-                    if (picked != null && mounted) {
-                      setState(() {
-                        _selectedDate = DateTime(
-                          _selectedDate.year,
-                          _selectedDate.month,
-                          _selectedDate.day,
-                          picked.hour,
-                          picked.minute,
-                        );
-                      });
-                    }
-                  },
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 16),
-            
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  l10n?.translate('set_reminder') ?? 'Set Reminder',
-                  style: context.textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                Transform.scale(
-                  scale: 0.85,
-                  child: Switch(
-                    value: _hasReminder,
-                    activeColor: context.colorScheme.primary,
-                    onChanged: (val) {
-                      setState(() {
-                        _hasReminder = val;
-                      });
-                    },
-                  ),
-                ),
-              ],
-            ),
-            
-            if (_hasReminder) ...[
-              const SizedBox(height: 8),
-              Row(
+            child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  _CompactPickerTile(
-                    title: l10n?.translate('reminder_date') ?? 'Task Reminder Date',
-                    value: DateFormat('MMM dd, yyyy').format(_reminderAt),
-                    icon: Icons.calendar_today,
-                    onTap: () async {
-                      final picked = await _pickDate(_reminderAt);
-                      if (picked != null && mounted) {
-                        setState(() {
-                          _reminderAt = picked.copyWith(
-                              hour: _reminderAt.hour, minute: _reminderAt.minute);
-                        });
-                      }
+                  const SizedBox(height: 16),
+                  _Header(title: widget.popupTitle, color: lineColor),
+                  const SizedBox(height: 12),
+
+                  // Observe only titleError so typing/toggling elsewhere avoids unnecessary rebuilds.
+                  Selector<TaskProvider, String>(
+                    selector: (_, provider) => provider.titleError,
+                    builder: (_, titleError, __) {
+                      return _TaskTextField(
+                        controller: _titleController,
+                        label: l10n?.taskTitleLabel ?? "Task Label",
+                        error: titleError,
+                        maxLength: 40,
+                      );
                     },
                   ),
-                  const SizedBox(width: 12),
-                  _CompactPickerTile(
-                    title: l10n?.translate('reminder_time') ?? 'Task Reminder Time',
-                    value: TimeOfDay.fromDateTime(_reminderAt).format(context),
-                    icon: Icons.access_time,
-                    onTap: () async {
-                      final picked = await _pickTime(TimeOfDay.fromDateTime(_reminderAt));
-                      if (picked != null && mounted) {
-                        setState(() {
-                          _reminderAt = DateTime(
-                            _reminderAt.year,
-                            _reminderAt.month,
-                            _reminderAt.day,
-                            picked.hour,
-                            picked.minute,
+
+                  const SizedBox(height: 12),
+
+                  // Observe only descriptionError for scoped validation feedback.
+                  Selector<TaskProvider, String>(
+                    selector: (_, provider) => provider.descriptionError,
+                    builder: (_, descriptionError, __) {
+                      return _TaskTextField(
+                        controller: _descriptionController,
+                        label:
+                            l10n?.taskDescriptionLabel ?? "Description Label",
+                        error: descriptionError,
+                        maxLength: 80,
+                      );
+                    },
+                  ),
+
+                  const SizedBox(height: 12),
+                  _PriorityDropdown(
+                    value: _priority,
+                    onChanged: (v) => setState(() => _priority = v),
+                  ),
+                  const SizedBox(height: 12),
+                  _CategoryDropdown(
+                    value: _category,
+                    onChanged: (v) => setState(() => _category = v),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  Row(
+                    children: [
+                      _CompactPickerTile(
+                        title: l10n?.translate('due_date') ?? 'Due Date',
+                        value: DateFormat('MMM dd, yyyy').format(_selectedDate),
+                        icon: Icons.calendar_today,
+                        onTap: () async {
+                          final picked = await _pickDate(_selectedDate);
+                          if (picked != null && mounted) {
+                            setState(() {
+                              _selectedDate = picked.copyWith(
+                                hour: _selectedDate.hour,
+                                minute: _selectedDate.minute,
+                              );
+                            });
+                          }
+                        },
+                      ),
+                      const SizedBox(width: 12),
+                      _CompactPickerTile(
+                        title:
+                            l10n?.translate('finish_time') ??
+                            'End Of Task Time',
+                        value: TimeOfDay.fromDateTime(
+                          _selectedDate,
+                        ).format(context),
+                        icon: Icons.access_time,
+                        onTap: () async {
+                          final picked = await _pickTime(
+                            TimeOfDay.fromDateTime(_selectedDate),
                           );
-                        });
-                      }
-                    },
+                          if (picked != null && mounted) {
+                            setState(() {
+                              _selectedDate = DateTime(
+                                _selectedDate.year,
+                                _selectedDate.month,
+                                _selectedDate.day,
+                                picked.hour,
+                                picked.minute,
+                              );
+                            });
+                          }
+                        },
+                      ),
+                    ],
                   ),
+
+                  const SizedBox(height: 16),
+
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n?.translate('set_reminder') ?? 'Set Reminder',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      Transform.scale(
+                        scale: 0.85,
+                        child: Switch(
+                          value: _hasReminder,
+                          activeThumbColor: context.colorScheme.primary,
+                          onChanged: (val) {
+                            setState(() {
+                              _hasReminder = val;
+                              // If enabling reminder and current reminderAt is past or
+                              // after the finish time, default to 30m before finish.
+                              if (val) {
+                                final now = DateTime.now();
+                                if (_reminderAt.isBefore(now) ||
+                                    !_reminderAt.isBefore(_selectedDate)) {
+                                  final candidate = _selectedDate.subtract(
+                                    const Duration(minutes: 30),
+                                  );
+                                  _reminderAt = candidate.isAfter(now)
+                                      ? candidate
+                                      : now.add(const Duration(minutes: 5));
+                                }
+                              }
+                            });
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  if (_hasReminder) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        _CompactPickerTile(
+                          title:
+                              l10n?.translate('reminder_date') ??
+                              'Task Reminder Date',
+                          value: DateFormat('MMM dd, yyyy').format(_reminderAt),
+                          icon: Icons.calendar_today,
+                          onTap: () async {
+                            final picked = await _pickDate(_reminderAt);
+                            if (picked != null && mounted) {
+                              setState(() {
+                                _reminderAt = picked.copyWith(
+                                  hour: _reminderAt.hour,
+                                  minute: _reminderAt.minute,
+                                );
+                              });
+                            }
+                          },
+                        ),
+                        const SizedBox(width: 12),
+                        _CompactPickerTile(
+                          title:
+                              l10n?.translate('reminder_time') ??
+                              'Task Reminder Time',
+                          value: TimeOfDay.fromDateTime(
+                            _reminderAt,
+                          ).format(context),
+                          icon: Icons.access_time,
+                          onTap: () async {
+                            final picked = await _pickTime(
+                              TimeOfDay.fromDateTime(_reminderAt),
+                            );
+                            if (picked != null && mounted) {
+                              setState(() {
+                                _reminderAt = DateTime(
+                                  _reminderAt.year,
+                                  _reminderAt.month,
+                                  _reminderAt.day,
+                                  picked.hour,
+                                  picked.minute,
+                                );
+                              });
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+
+                  const SizedBox(height: 12),
+
+                  _FooterButtons(
+                    onCancel: () {
+                      widget.provider.clearError();
+                      Navigator.pop(context);
+                    },
+                    onSubmit: _submit,
+                    cancelLabel: l10n?.translate('cancel'),
+                    confirmLabel: (widget.task != null)
+                        ? (l10n?.translate('update') ?? 'Update')
+                        : (l10n?.translate('create') ?? 'Create'),
+                  ),
+                  const SizedBox(height: 16),
                 ],
               ),
-            ],
-
-            const SizedBox(height: 12),
-
-            _FooterButtons(
-              onCancel: () {
-                widget.provider.clearError();
-                Navigator.pop(context);
-              },
-              onSubmit: _submit,
-              cancelLabel: l10n?.translate('cancel'),
-              confirmLabel: (widget.task != null)
-                  ? (l10n?.translate('update') ?? 'Update')
-                  : (l10n?.translate('create') ?? 'Create'),
             ),
-            const SizedBox(height: 16),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -491,9 +586,9 @@ class _TaskTextField extends StatelessWidget {
       maxLength: maxLength,
       textCapitalization: TextCapitalization.sentences,
       cursorColor: Theme.of(context).colorScheme.primary,
-      style: Theme.of(
-        context,
-      ).textTheme.labelLarge?.copyWith(color: Theme.of(context).primaryColor),
+      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+        color: Theme.of(context).colorScheme.onSurface,
+      ),
       decoration: InputDecoration(
         labelText: label,
         errorText: error.isEmpty ? null : error,
@@ -689,7 +784,8 @@ class _CompactPickerTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             border: Border.all(
-                color: context.colorScheme.primary.withOpacity(0.5)),
+              color: context.colorScheme.primary.withValues(alpha: 0.5),
+            ),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
@@ -698,7 +794,7 @@ class _CompactPickerTile extends StatelessWidget {
               Text(
                 title,
                 style: context.textTheme.labelSmall?.copyWith(
-                  color: context.colorScheme.onSurface.withOpacity(0.7),
+                  color: context.colorScheme.onSurface.withValues(alpha: 0.7),
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -743,17 +839,19 @@ class _FooterButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedCancel =
+        cancelLabel ?? AppLocalizations.of(context)?.cancel ?? 'Cancel';
     return Row(
       children: [
         Expanded(
           child: context.themedOutlinedButton(
-            label: cancelLabel!,
+            label: resolvedCancel,
             onPressed: onCancel,
           ),
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: context.themedOutlinedButton(
+          child: context.themedElevatedButton(
             label: confirmLabel,
             onPressed: onSubmit,
           ),

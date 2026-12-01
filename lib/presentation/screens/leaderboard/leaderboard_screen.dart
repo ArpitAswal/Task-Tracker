@@ -29,7 +29,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<AuthProvider>().initLeaderboardStream();
+      if (!mounted) return;
+      context.read<AuthProvider>().initLeaderboard();
     });
     _scrollController.addListener(_onScroll);
   }
@@ -39,7 +40,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
 
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 50) {
-      context.read<AuthProvider>().loadMoreLeaderboardUsers();
+      final auth = context.read<AuthProvider>();
+      if (auth.hasMoreLeaderboard && !auth.isLoadingMoreLeaderboard) {
+        auth.loadMoreLeaderboardUsers();
+      }
     }
   }
 
@@ -84,110 +88,252 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final loc = AppLocalizations.of(context);
+    final isCompact = context.isCompact;
+    final isExpanded = context.isExpanded;
+    final isShort = context.isShortViewport;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      body: Padding(
-        padding: EdgeInsets.symmetric(horizontal: context.isTablet ? 24 : 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildSearchBar(theme, loc),
-            const SizedBox(height: 10),
-            Expanded(
-              child: Consumer<AuthProvider>(
-                builder: (context, authProvider, child) {
-                  if (authProvider.isLeaderboardLoading) {
-                    return ListView.builder(
-                      itemCount: (MediaQuery.of(context).size.width > 600
-                          ? 10
-                          : 5),
-                      itemBuilder: (context, index) =>
-                          const LeaderboardTileShimmer(),
-                    );
-                  }
-
-                  final allUsers = authProvider.leaderboardUsers;
-
-                  if (allUsers.isEmpty) {
-                    return Center(
-                      child: Text(
-                        loc?.translate('no_users_found') ?? 'No users found.',
-                        style: theme.textTheme.displayMedium,
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Expanded (> 840 and height > 550): 2-pane split screen
+            if (isExpanded) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 32,
+                  vertical: 20,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Left Pane: Leaderboard Podium / Highlight Card
+                    Expanded(
+                      flex: 4,
+                      child: Card(
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          side: BorderSide(
+                            color: theme.colorScheme.outlineVariant,
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Consumer<AuthProvider>(
+                            builder: (context, authProvider, _) {
+                              final topUsers = authProvider.leaderboardUsers
+                                  .take(3)
+                                  .toList();
+                              return Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.emoji_events_rounded,
+                                    size: 64,
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    loc?.translate('leaderboard') ??
+                                        'Leaderboard',
+                                    style: theme.textTheme.headlineSmall
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: theme.colorScheme.primary,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Top task achievers',
+                                    style: theme.textTheme.bodyMedium,
+                                  ),
+                                  const SizedBox(height: 24),
+                                  if (topUsers.isNotEmpty) ...[
+                                    for (int i = 0; i < topUsers.length; i++)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 12,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            CircleAvatar(
+                                              radius: 14,
+                                              backgroundColor: i == 0
+                                                  ? Colors.amber
+                                                  : (i == 1
+                                                        ? Colors.grey.shade400
+                                                        : Colors
+                                                              .brown
+                                                              .shade300),
+                                              child: Text(
+                                                '${i + 1}',
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Text(
+                                                topUsers[i].fullName ??
+                                                    topUsers[i].firstName ??
+                                                    '',
+                                                style: theme.textTheme.bodyLarge
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                            Text(
+                                              '${topUsers[i].completedTasksCount} pts',
+                                              style: theme.textTheme.bodyMedium
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.bold,
+                                                    color: theme
+                                                        .colorScheme
+                                                        .primary,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                  ],
+                                ],
+                              );
+                            },
+                          ),
+                        ),
                       ),
-                    );
-                  }
-
-                  List<UserModel> displayUsers = [];
-                  int startRank = 1;
-                  final authItemsToShow = authProvider.leaderboardItemsToShow;
-
-                  if (_isSearching) {
-                    final start =
-                        int.tryParse(_startIdxController.text.trim()) ?? 1;
-                    final end =
-                        int.tryParse(_endIdxController.text.trim()) ?? 10;
-                    int actualStart = start > 0 ? start - 1 : 0;
-                    int actualEnd = end;
-                    if (actualStart < allUsers.length) {
-                      if (actualEnd > allUsers.length) {
-                        actualEnd = allUsers.length;
-                      }
-                      displayUsers = allUsers.sublist(actualStart, actualEnd);
-                      startRank = actualStart + 1;
-                    } else {
-                      displayUsers = [];
-                    }
-                  } else {
-                    final takeCount = authItemsToShow > allUsers.length
-                        ? allUsers.length
-                        : authItemsToShow;
-                    displayUsers = allUsers.take(takeCount).toList();
-                    startRank = 1;
-                  }
-
-                  if (displayUsers.isEmpty) {
-                    return Center(
-                      child: Text(
-                        _isSearching
-                            ? loc?.translate('index_not_exist') ??
-                                  'The searching ranks range does not exist'
-                            : loc?.translate('no_users_found') ??
-                                  'No users found.',
-                        style: theme.textTheme.displayMedium,
+                    ),
+                    const SizedBox(width: 32),
+                    // Right Pane: Search bar and list view
+                    Expanded(
+                      flex: 6,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildSearchBar(theme, loc),
+                          const SizedBox(height: 12),
+                          Expanded(child: _buildLeaderboardContent(theme, loc)),
+                        ],
                       ),
-                    );
-                  }
+                    ),
+                  ],
+                ),
+              );
+            }
 
-                  return ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.fromLTRB(0, 16, 0, 40),
-                    itemCount:
-                        displayUsers.length +
-                        (_isSearching
-                            ? 0
-                            : (authItemsToShow < allUsers.length ? 1 : 0)),
-                    itemBuilder: (context, index) {
-                      if (!_isSearching && index == displayUsers.length) {
-                        return const Padding(
-                          padding: EdgeInsets.all(16.0),
-                          child: Center(child: LeaderboardTileShimmer()),
-                        );
-                      }
-                      final user = displayUsers[index];
-                      return _buildLeaderboardTile(
-                        context,
-                        user,
-                        startRank + index - 1,
-                      );
-                    },
-                  );
-                },
+            // Medium (600 <= width <= 840) or Compact (width < 600 || height <= 550)
+            return Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: isCompact ? double.infinity : 680,
+                ),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.horizontalPadding,
+                    vertical: isShort ? 8 : 12,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildSearchBar(theme, loc),
+                      const SizedBox(height: 10),
+                      Expanded(child: _buildLeaderboardContent(theme, loc)),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ],
+            );
+          },
         ),
       ),
+    );
+  }
+
+  Widget _buildLeaderboardContent(ThemeData theme, AppLocalizations? loc) {
+    return Consumer<AuthProvider>(
+      builder: (context, authProvider, child) {
+        if (authProvider.isLeaderboardLoading) {
+          return ListView.builder(
+            itemCount: (context.screenWidth > 600 ? 10 : 6),
+            itemBuilder: (context, index) => const LeaderboardTileShimmer(),
+          );
+        }
+
+        final allUsers = authProvider.leaderboardUsers;
+
+        if (allUsers.isEmpty) {
+          return Center(
+            child: Text(
+              loc?.translate('no_users_found') ?? 'No users found.',
+              style: theme.textTheme.displayMedium,
+            ),
+          );
+        }
+
+        List<UserModel> displayUsers = [];
+        int startRank = 1;
+        final authItemsToShow = authProvider.leaderboardItemsToShow;
+
+        if (_isSearching) {
+          final start = int.tryParse(_startIdxController.text.trim()) ?? 1;
+          final end = int.tryParse(_endIdxController.text.trim()) ?? 10;
+          int actualStart = start > 0 ? start - 1 : 0;
+          int actualEnd = end;
+          if (actualStart < allUsers.length) {
+            if (actualEnd > allUsers.length) {
+              actualEnd = allUsers.length;
+            }
+            displayUsers = allUsers.sublist(actualStart, actualEnd);
+            startRank = actualStart + 1;
+          } else {
+            displayUsers = [];
+          }
+        } else {
+          final takeCount = authItemsToShow > allUsers.length
+              ? allUsers.length
+              : authItemsToShow;
+          displayUsers = allUsers.take(takeCount).toList();
+          startRank = 1;
+        }
+
+        if (displayUsers.isEmpty) {
+          return Center(
+            child: Text(
+              _isSearching
+                  ? loc?.translate('index_not_exist') ??
+                        'The searching ranks range does not exist'
+                  : loc?.translate('no_users_found') ?? 'No users found.',
+              style: theme.textTheme.displayMedium,
+            ),
+          );
+        }
+
+        return ListView.builder(
+          controller: _scrollController,
+          padding: const EdgeInsets.fromLTRB(0, 8, 0, 32),
+          itemCount:
+              displayUsers.length +
+              (_isSearching ? 0 : (authProvider.hasMoreLeaderboard ? 1 : 0)),
+          itemBuilder: (context, index) {
+            if (!_isSearching && index == displayUsers.length) {
+              return const Padding(
+                padding: EdgeInsets.all(16.0),
+                child: Center(child: LeaderboardTileShimmer()),
+              );
+            }
+            final user = displayUsers[index];
+            return _buildLeaderboardTile(context, user, startRank + index - 1);
+          },
+        );
+      },
     );
   }
 
@@ -201,7 +347,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
             theme,
           ),
         ),
-        SizedBox(width: (context.screenWidth * 0.02)),
+        const SizedBox(width: 8),
         Expanded(
           child: _buildSearchField(
             _endIdxController,
@@ -212,26 +358,22 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
         const SizedBox(width: 8),
         if (_isSearching)
           Container(
-            height: (context.isTablet) ? 60 : 44,
-            width: (context.isTablet) ? 60 : 44,
+            height: 48,
+            width: 48,
             decoration: BoxDecoration(
               color: theme.colorScheme.error.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
             child: IconButton(
-              icon: Icon(
-                Icons.clear,
-                color: theme.colorScheme.error,
-                size: (context.isTablet) ? 36 : 24,
-              ),
+              icon: Icon(Icons.clear, color: theme.colorScheme.error, size: 22),
               onPressed: _clearSearch,
               tooltip: "Clear Search",
             ),
           ),
-        const SizedBox(width: 8),
+        if (_isSearching) const SizedBox(width: 8),
         Container(
-          height: (context.isTablet) ? 60 : 44,
-          width: (context.isTablet) ? 60 : 44,
+          height: 48,
+          width: 48,
           decoration: BoxDecoration(
             color: (context.isDarkMode)
                 ? theme.colorScheme.secondary.withValues(alpha: 0.3)
@@ -243,7 +385,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
             icon: Icon(
               Icons.search,
               color: theme.colorScheme.primary,
-              size: (context.isTablet) ? 36 : 24,
+              size: 22,
             ),
             onPressed: _performSearch,
             tooltip: "Search Ranks",
@@ -271,18 +413,11 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     int index,
   ) {
     final theme = Theme.of(context);
-    final double tileHeight = context.screenHeight * (0.08);
-
-    final double avatarSize =
-        context.screenHeight * (context.isTablet ? 0.07 : 0.05);
-
-    final double spacing =
-        context.screenHeight * (context.isTablet ? 0.015 : 0.01);
+    final double avatarSize = context.isTablet ? 48.0 : 42.0;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      height: tileHeight,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         gradient: LinearGradient(
@@ -299,22 +434,24 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
           end: Alignment.bottomRight,
         ),
       ),
-
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           /// Rank
-          Text(
-            '#${index + 1}',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: (theme.brightness == Brightness.dark)
-                  ? AppColors.currentStreakDark
-                  : AppColors.longestStreak,
+          SizedBox(
+            width: 38,
+            child: Text(
+              '#${index + 1}',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: (theme.brightness == Brightness.dark)
+                    ? AppColors.currentStreakDark
+                    : AppColors.longestStreak,
+              ),
             ),
           ),
 
-          SizedBox(width: spacing),
+          const SizedBox(width: 8),
 
           /// Avatar
           Container(
@@ -338,7 +475,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                         style: TextStyle(
                           color: theme.colorScheme.primary,
                           fontWeight: FontWeight.bold,
-                          fontSize: avatarSize * 0.35,
+                          fontSize: 16,
                         ),
                       ),
                     );
@@ -360,7 +497,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
             ),
           ),
 
-          SizedBox(width: spacing),
+          const SizedBox(width: 12),
 
           /// Name + Email
           Expanded(
@@ -379,7 +516,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                SizedBox(height: spacing * 0.2),
+                const SizedBox(height: 2),
                 Text(
                   user.email,
                   style: theme.textTheme.bodyMedium?.copyWith(
@@ -397,17 +534,17 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
 
           /// Score
           Container(
-            padding: EdgeInsets.all(avatarSize * 0.15),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: (context.isDarkMode)
                   ? AppColors.longestStreak.withValues(alpha: 0.6)
                   : AppColors.currentStreak.withValues(alpha: 0.2),
-              shape: BoxShape.circle,
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: (context.isDarkMode)
                     ? AppColors.white
                     : AppColors.currentStreak.withValues(alpha: 0.4),
-                width: 2,
+                width: 1.5,
               ),
             ),
             child: Text(

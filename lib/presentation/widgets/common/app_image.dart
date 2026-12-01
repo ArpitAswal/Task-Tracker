@@ -35,7 +35,7 @@ class AppImage extends StatelessWidget {
     this.errorBuilder,
     this.loadingBuilder,
     this.placeholderBuilder,
-    this.borderRadius
+    this.borderRadius,
   });
 
   Widget _placeholder(BuildContext c) =>
@@ -43,7 +43,7 @@ class AppImage extends StatelessWidget {
 
   Widget _loading(BuildContext c) =>
       loadingBuilder?.call(c, const SizedBox(), null) ??
-          ImageBuilders.loading(c);
+      ImageBuilders.loading(c);
 
   Widget _error(BuildContext c) =>
       errorBuilder?.call(c, '', null) ?? ImageBuilders.error(c);

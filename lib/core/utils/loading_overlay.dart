@@ -150,12 +150,16 @@ class _LoadingOverlayWidget extends StatelessWidget {
               // Loading text
               Text(
                 message ?? 'Loading...',
-                style: (isTablet ? theme.textTheme.titleMedium : theme.textTheme.bodyLarge)?.copyWith(
-                  color: isDark
-                      ? AppColors.darkTextPrimary
-                      : AppColors.lightTextPrimary,
-                  fontWeight: FontWeight.w500,
-                ),
+                style:
+                    (isTablet
+                            ? theme.textTheme.titleMedium
+                            : theme.textTheme.bodyLarge)
+                        ?.copyWith(
+                          color: isDark
+                              ? AppColors.darkTextPrimary
+                              : AppColors.lightTextPrimary,
+                          fontWeight: FontWeight.w500,
+                        ),
                 textAlign: TextAlign.center,
               ),
             ],

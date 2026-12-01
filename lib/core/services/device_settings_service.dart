@@ -11,7 +11,9 @@ class DeviceSettingsService {
 
   static Future<bool> openNotificationSettings() async {
     if (!(Platform.isAndroid || Platform.isIOS)) return false;
-    final result = await _channel.invokeMethod<bool>('openNotificationSettings');
+    final result = await _channel.invokeMethod<bool>(
+      'openNotificationSettings',
+    );
     return result ?? false;
   }
 

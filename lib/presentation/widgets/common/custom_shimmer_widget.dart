@@ -79,7 +79,9 @@ class TaskCardShimmer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(top: 24),
+      // Horizontal padding is supplied by the parent ListView in buildTaskLoadingShimmer
+      // so single-column and 2-column tablet grids align cleanly with buildTaskCard.
+      padding: EdgeInsets.only(top: context.isTablet ? 24 : 16),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(

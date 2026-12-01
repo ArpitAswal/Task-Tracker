@@ -8,9 +8,11 @@ enum TaskPriority {
   /// equivalent to 1
   @HiveField(0)
   low,
+
   /// equivalent to 2
   @HiveField(1)
   medium,
+
   /// equivalent to 3
   @HiveField(2)
   high,
@@ -22,9 +24,11 @@ enum TaskCategory {
   /// Personal Tasks/Goals
   @HiveField(0)
   personal,
+
   /// Work Tasks/Projects
   @HiveField(1)
   work,
+
   /// Other for Tasks like hobbies, family, etc.
   @HiveField(2)
   other,

@@ -68,12 +68,9 @@ Widget buildTaskCard(TaskModel task, BuildContext context) {
     end: Alignment.bottomRight,
   );
 
-  // Reminder chip state — three cases:
-  //   upcoming (bell, blue)  |  already-fired (muted bell)  |  none
+  // Upcoming reminder chip — only shown for pending tasks with future reminderAt.
   final bool reminderUpcoming =
-      task.hasReminder && task.reminderAt!.isAfter(now);
-  final bool reminderFired =
-      task.hasReminder && task.reminderAt!.isBefore(now) && !task.isCompleted;
+      !task.isCompleted && task.hasReminder && task.reminderAt!.isAfter(now);
 
   return Padding(
     padding: EdgeInsets.only(top: isTablet ? 24 : 16),
@@ -88,20 +85,52 @@ Widget buildTaskCard(TaskModel task, BuildContext context) {
               children: [
                 SlidableAction(
                   onPressed: (actionContext) {
-                    showModalBottomSheet(
-                      context: actionContext,
-                      isScrollControlled: true,
-                      useSafeArea: true,
-                      backgroundColor: Theme.of(
-                        context,
-                      ).scaffoldBackgroundColor,
-                      builder: (actionContext) => AddTaskSheet(
-                        popupTitle: loc.translate('edit_task'),
-                        provider: context.read<TaskProvider>(),
-                        task: task,
-                        isBottomSheet: true,
-                      ),
-                    );
+                    // Use bottom sheet on compact/short screens and centered dialog on tablets.
+                    if (actionContext.isCompact) {
+                      showModalBottomSheet(
+                        context: actionContext,
+                        isScrollControlled: true,
+                        useSafeArea: true,
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(24),
+                          ),
+                        ),
+                        backgroundColor: Theme.of(
+                          actionContext,
+                        ).scaffoldBackgroundColor,
+                        builder: (sheetContext) => AddTaskSheet(
+                          popupTitle: loc.translate('edit_task'),
+                          provider: sheetContext.read<TaskProvider>(),
+                          task: task,
+                          isBottomSheet: true,
+                        ),
+                      );
+                    } else {
+                      showDialog(
+                        context: actionContext,
+                        builder: (dialogContext) => Dialog(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          backgroundColor: Theme.of(
+                            dialogContext,
+                          ).scaffoldBackgroundColor,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: 560,
+                              maxHeight: 720,
+                            ),
+                            child: AddTaskSheet(
+                              popupTitle: loc.translate('edit_task'),
+                              provider: dialogContext.read<TaskProvider>(),
+                              task: task,
+                              isBottomSheet: false,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
                   },
                   backgroundColor: AppColors.warning.withValues(alpha: 0.8),
                   foregroundColor: Colors.white,
@@ -197,6 +226,9 @@ Widget buildTaskCard(TaskModel task, BuildContext context) {
                               ? (theme.textTheme.titleMedium?.color)
                                     ?.withValues(alpha: 0.55)
                               : null,
+                          decoration: task.isCompleted
+                              ? TextDecoration.lineThrough
+                              : null,
                           decorationColor: AppColors.success,
                         ),
                       ),
@@ -252,38 +284,24 @@ Widget buildTaskCard(TaskModel task, BuildContext context) {
                     runSpacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      // Date + time chip
-                      // Pending → endDate+time  |  Completed → completedAt
-                      _Chip(
-                        icon: task.isCompleted
-                            ? Icons.check_circle_outline_rounded
-                            : Icons.event_rounded,
-                        label: _formatDateTime(
-                          task.isCompleted
-                              ? (task.completedAt ?? task.endDate)
-                              : task.endDate,
-                        ),
-                        color: AppColors.info,
-                        isTablet: isTablet,
-                        darkMode: darkMode,
-                      ),
-
-                      // Upcoming reminder chip (shows scheduled time)
-                      if (reminderUpcoming)
+                      // Compact Due Date & Time chip (Pending tasks only)
+                      if (!task.isCompleted)
                         _Chip(
-                          icon: Icons.notifications_active_rounded,
-                          label: DateFormat('h:mm a').format(task.reminderAt!),
+                          icon: Icons.event_rounded,
+                          label: task.isDueToday
+                              ? DateFormat('h:mm a').format(task.endDate)
+                              : _formatDateTime(task.endDate),
                           color: AppColors.info,
                           isTablet: isTablet,
                           darkMode: darkMode,
                         ),
 
-                      // Reminder-already-fired chip (muted)
-                      if (reminderFired)
+                      // Upcoming reminder chip (Pending tasks only, future reminderAt)
+                      if (reminderUpcoming)
                         _Chip(
-                          icon: Icons.notifications_off_outlined,
-                          label: loc.translate('reminder_fired'),
-                          color: AppColors.grey,
+                          icon: Icons.notifications_active_rounded,
+                          label: DateFormat('h:mm a').format(task.reminderAt!),
+                          color: AppColors.info,
                           isTablet: isTablet,
                           darkMode: darkMode,
                         ),
@@ -343,16 +361,6 @@ Widget buildTaskCard(TaskModel task, BuildContext context) {
                           icon: Icons.verified_outlined,
                           label: loc.translate('on_time').toUpperCase(),
                           color: AppColors.status,
-                          isTablet: isTablet,
-                          darkMode: darkMode,
-                        ),
-
-                      // FINISH — always shown on completed tasks
-                      if (task.isCompleted)
-                        _Chip(
-                          icon: Icons.task_alt_rounded,
-                          label: loc.translate('finish').toUpperCase(),
-                          color: AppColors.success,
                           isTablet: isTablet,
                           darkMode: darkMode,
                         ),
@@ -509,10 +517,11 @@ Future<void> _showDeleteConfirmation(
   TaskModel task,
   BuildContext context,
 ) async {
-  /// Capture everything we need from context BEFORE the async gap,
-  /// because the Slidable's context will be unmounted after the dialog closes.
+  // Capture localization, provider, and root overlay BEFORE async gaps because
+  // optimistic removal can unmount this Slidable item mid-operation.
   final loc = AppLocalizations.of(context);
   final provider = context.read<TaskProvider>();
+  final overlay = Overlay.of(context, rootOverlay: true);
   final successMsg =
       loc?.translate('task_delete').replaceAll('{taskTitle}', task.title) ??
       'Task \'${task.title}\' Deleted Successfully';
@@ -525,25 +534,19 @@ Future<void> _showDeleteConfirmation(
   );
 
   if (confirmed == true && context.mounted) {
-    bool success = false;
-    await context.withLoading(
+    final success = await context.withLoading(
       message: loc?.translate('deleting_task') ?? '',
-      future: Future.delayed(
-        const Duration(seconds: 1),
-        () async => success = await provider.deleteTask(task.id),
-      ),
+      future: provider.deleteTask(task.id),
     );
 
-    if (context.mounted) {
-      if (success) {
-        MessageUtils.showSuccessToastWithOverlay(
-          Overlay.of(context),
-          successMsg,
-        );
-      } else {
-        debugPrint("# AppError:---> ${provider.errorMessage}");
-        context.showErrorToast(provider.errorMessage ?? '');
-      }
+    if (success) {
+      MessageUtils.showSuccessToastWithOverlay(overlay, successMsg);
+    } else {
+      debugPrint("# AppError:---> ${provider.errorMessage}");
+      final errMsg =
+          loc?.translate(provider.errorMessage ?? 'unexpected_error') ??
+          (provider.errorMessage ?? 'Unexpected error occur');
+      MessageUtils.showErrorToastWithOverlay(overlay, errMsg);
     }
   }
 }
@@ -552,13 +555,17 @@ Future<void> _taskCompleteConfirmation(
   BuildContext context,
   TaskModel task,
 ) async {
-  /// Capture everything we need from context BEFORE the async gap,
-  /// because the Slidable's context will be unmounted after the dialog closes.
+  // Capture localization, provider, and root overlay BEFORE async gaps because
+  // toggling completion moves the card to the other tab and unmounts it.
   final loc = AppLocalizations.of(context);
   final provider = context.read<TaskProvider>();
+  final overlay = Overlay.of(context, rootOverlay: true);
   final successMsg = (task.isCompleted == false)
       ? loc?.translate('task_complete') ?? 'Task Completed Successfully'
       : loc?.translate('task_incomplete') ?? 'Task was Incomplete';
+  final failMsg =
+      loc?.translate('task_toggle_failed') ??
+      'Could not update task status. Please try again.';
 
   final confirmed = await context.showAlertDialog(
     title: (task.isCompleted == false)
@@ -572,15 +579,17 @@ Future<void> _taskCompleteConfirmation(
   );
 
   if (confirmed == true && context.mounted) {
-    context.withLoading(
+    final success = await context.withLoading(
       message: (task.isCompleted == false)
           ? loc?.translate('completing_task') ?? ''
           : loc?.translate('in_completing_task') ?? '',
-      future: Future.delayed(
-        const Duration(seconds: 1),
-        () => provider.toggleTaskStatus(task.id),
-      ),
+      future: provider.toggleTaskStatus(task.id),
     );
-    MessageUtils.showSuccessToastWithOverlay(Overlay.of(context), successMsg);
+
+    if (success) {
+      MessageUtils.showSuccessToastWithOverlay(overlay, successMsg);
+    } else {
+      MessageUtils.showErrorToastWithOverlay(overlay, failMsg);
+    }
   }
 }

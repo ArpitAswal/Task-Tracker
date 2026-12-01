@@ -13,24 +13,16 @@ class ExceptionScreen extends StatelessWidget {
     final settings = ModalRoute.of(context)?.settings;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(loc?.translate('error') ?? 'Error'),
-      ),
+      appBar: AppBar(title: Text(loc?.translate('error') ?? 'Error')),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24.0),
         child: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(
-                Icons.error_outline,
-                size: 80,
-                color: Colors.red,
-              ),
+              const Icon(Icons.error_outline, size: 80, color: Colors.red),
               const SizedBox(height: 16),
-              Text(
-                loc?.translate('route_not_found') ?? 'Route not found',
-              ),
+              Text(loc?.translate('route_not_found') ?? 'Route not found'),
               const SizedBox(height: 8),
               Text(
                 '${loc?.translate('path') ?? 'Path'}: ${settings?.name ?? loc?.translate('unknown_path') ?? 'Unknown Path'}',
@@ -38,10 +30,9 @@ class ExceptionScreen extends StatelessWidget {
               const SizedBox(height: 24),
               context.themedElevatedButton(
                 onPressed: () => {
-                  AppRoutes.navigateAndRemoveUntil(context, AppRoutes.login)
+                  AppRoutes.navigateAndRemoveUntil(context, AppRoutes.login),
                 },
-                label: loc?.translate('goto_login') ??
-                'Go to Login',
+                label: loc?.translate('goto_login') ?? 'Go to Login',
               ),
             ],
           ),

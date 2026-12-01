@@ -135,10 +135,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 context.themedDangerButton(
                   label: loc?.translate('sign_out') ?? 'Sign Out',
                   icon: Icons.logout_rounded,
-                  onPressed: () {
-                    _authProvider.logout();
-                    context.read<TaskProvider>().reset();
-                    AppRoutes.navigateAndRemoveUntil(context, AppRoutes.login);
+                  onPressed: () async {
+                    await _authProvider.logout();
+                    if (context.mounted) {
+                      context.read<TaskProvider>().reset();
+                      AppRoutes.navigateAndRemoveUntil(
+                        context,
+                        AppRoutes.login,
+                      );
+                    }
                   },
                 ),
                 const SizedBox(height: 32),

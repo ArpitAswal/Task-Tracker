@@ -21,6 +21,7 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
 
   static bool _initialized = false;
+  static bool _isSyncingOnResume = false;
   static TimezoneInfo? _timezone;
   static List<TimezoneInfo> _availableTimezones = [];
 
@@ -40,8 +41,9 @@ class NotificationService {
     tz.setLocalLocation(tz.getLocation(_timezone?.identifier ?? 'Unknown'));
 
     // Android init settings
-    const androidSettings =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings = AndroidInitializationSettings(
+      '@mipmap/ic_launcher',
+    );
 
     // iOS / macOS init settings
     const iosSettings = DarwinInitializationSettings(
@@ -57,18 +59,22 @@ class NotificationService {
 
     await _notifications.initialize(settings);
 
-
     _initialized = true;
     debugPrint('🔔 NotificationService initialized');
   }
 
   /// Schedule a reminder notification for a task at its `reminderAt` time.
   ///
+  /// Cancels any existing reminders for [task.id] first so edited tasks never
+  /// leave stale OS alarms behind.
+  ///
   /// Skips scheduling if:
   /// - Notifications are globally disabled
   /// - The task has no reminder (`hasReminder == false`)
-  /// - The scheduled time is already in the past
   static Future<void> scheduleTaskReminder(TaskModel task) async {
+    // Always clear previous reminder & end-time notifications before rescheduling.
+    await cancelTaskReminder(task.id);
+
     // Check global toggle
     if (!await isNotificationEnabled()) return;
     // Skip scheduling if the OS itself has notifications blocked.
@@ -76,11 +82,11 @@ class NotificationService {
 
     // Check per-task reminder
     if (!task.hasReminder) return;
-    
+
     final reminderTime = task.reminderAt!;
     final now = DateTime.now();
 
-    if (reminderTime.isBefore(now)) return;
+    if (reminderTime.isBefore(now) && !task.endDate.isAfter(now)) return;
 
     final loc = await _getLocalizations();
 
@@ -101,46 +107,54 @@ class NotificationService {
     );
 
     try {
-      final tzTime = tz.TZDateTime.from(reminderTime, tz.local);
-      
-      // Build a friendly "due in ..." message from reminder time to task end.
-      final difference = task.endDate.difference(reminderTime);
-      String timeLeftStr;
-      
-      if (difference.inDays > 0) {
-        timeLeftStr = '${difference.inDays} ${loc.translate('days_streak')}';
-      } else if (difference.inHours > 0) {
-        final remainingMins = difference.inMinutes % 60;
-        if (remainingMins > 0) {
-          timeLeftStr = '${difference.inHours}hr ${remainingMins}m';
+      // Schedule reminder notification only if still in the future.
+      if (!reminderTime.isBefore(now)) {
+        final tzTime = tz.TZDateTime.from(reminderTime, tz.local);
+
+        // Build a friendly "due in ..." message from reminder time to task end.
+        final difference = task.endDate.difference(reminderTime);
+        String timeLeftStr;
+
+        if (difference.inDays > 0) {
+          timeLeftStr = '${difference.inDays} ${loc.translate('days_streak')}';
+        } else if (difference.inHours > 0) {
+          final remainingMins = difference.inMinutes % 60;
+          if (remainingMins > 0) {
+            timeLeftStr = '${difference.inHours}hr ${remainingMins}m';
+          } else {
+            timeLeftStr =
+                '${difference.inHours} ${difference.inHours == 1 ? 'hour' : 'hours'}';
+          }
         } else {
-          timeLeftStr = '${difference.inHours} ${difference.inHours == 1 ? 'hour' : 'hours'}';
+          timeLeftStr =
+              '${difference.inMinutes} ${difference.inMinutes == 1 ? 'minute' : 'minutes'}';
         }
-      } else {
-        timeLeftStr = '${difference.inMinutes} ${difference.inMinutes == 1 ? 'minute' : 'minutes'}';
+
+        await _notifications.zonedSchedule(
+          _notificationIdForTask(task.id),
+          loc.translate('notification_task_reminder'),
+          loc
+              .translate('notification_task_due_in_time')
+              .replaceAll('{taskTitle}', task.title)
+              .replaceAll('{timeLeft}', timeLeftStr),
+          tzTime,
+          notificationDetails,
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          matchDateTimeComponents: null,
+        );
+        debugPrint(
+          '🔔 Scheduled reminder for "${task.title}" at $reminderTime',
+        );
       }
 
-      await _notifications.zonedSchedule(
-        task.id.hashCode,
-        loc.translate('notification_task_reminder'),
-        loc.translate('notification_task_due_in_time')
-            .replaceAll('{taskTitle}', task.title)
-            .replaceAll('{timeLeft}', timeLeftStr),
-        tzTime,
-        notificationDetails,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        matchDateTimeComponents: null,
-      );
-      debugPrint(
-          '🔔 Scheduled reminder for "${task.title}" at $reminderTime');
-          
       // Schedule end time notification
       if (task.endDate.isAfter(now)) {
         final tzEndTime = tz.TZDateTime.from(task.endDate, tz.local);
         await _notifications.zonedSchedule(
-          task.id.hashCode + 1,
+          _notificationIdForTask(task.id, offset: 1),
           loc.translate('notification_task_ended'),
-          loc.translate('notification_task_ended_msg')
+          loc
+              .translate('notification_task_ended_msg')
               .replaceAll('{taskTitle}', task.title),
           tzEndTime,
           notificationDetails,
@@ -148,7 +162,8 @@ class NotificationService {
           matchDateTimeComponents: null,
         );
         debugPrint(
-            '🔔 Scheduled end timeframe notification for "${task.title}" at ${task.endDate}');
+          '🔔 Scheduled end timeframe notification for "${task.title}" at ${task.endDate}',
+        );
       }
     } catch (e) {
       debugPrint('🔔 Failed to schedule reminder: $e');
@@ -158,12 +173,22 @@ class NotificationService {
   /// Cancel both scheduled reminders for a specific task
   static Future<void> cancelTaskReminder(String taskId) async {
     try {
-      await _notifications.cancel(taskId.hashCode);
-      await _notifications.cancel(taskId.hashCode + 1);
+      await _notifications.cancel(_notificationIdForTask(taskId));
+      await _notifications.cancel(_notificationIdForTask(taskId, offset: 1));
       debugPrint('🔔 Cancelled reminders for task $taskId');
     } catch (e) {
       debugPrint('🔔 Failed to cancel reminders: $e');
     }
+  }
+
+  /// Deterministic 31-bit notification ID from [taskId] (stable across restarts).
+  static int _notificationIdForTask(String taskId, {int offset = 0}) {
+    var hash = 0x811c9dc5;
+    for (final unit in taskId.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x01000193) & 0x7fffffff;
+    }
+    return (hash + offset) & 0x7fffffff;
   }
 
   /// Cancel all pending notification reminders
@@ -207,7 +232,8 @@ class NotificationService {
       // Android exposes whether app notifications are allowed at the OS level.
       final androidPlugin = _notifications
           .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>();
+            AndroidFlutterLocalNotificationsPlugin
+          >();
       return await androidPlugin?.areNotificationsEnabled() ?? false;
     }
 
@@ -216,7 +242,8 @@ class NotificationService {
       // flag to decide whether reminders can be shown.
       final iosPlugin = _notifications
           .resolvePlatformSpecificImplementation<
-              IOSFlutterLocalNotificationsPlugin>();
+            IOSFlutterLocalNotificationsPlugin
+          >();
       final permissions = await iosPlugin?.checkPermissions();
       return permissions?.isEnabled ?? false;
     }
@@ -225,33 +252,80 @@ class NotificationService {
   }
 
   static Future<bool> requestNotificationPermissionsIfNeeded() async {
+    final prefs = await SharedPreferences.getInstance();
     if (await areSystemNotificationsEnabled()) {
+      await _enableAppNotificationsIfUnset(prefs);
+      await prefs.setBool(StorageKeys.systemNotificationsEnabled, true);
       return true;
     }
 
+    bool granted = true;
     if (Platform.isAndroid) {
       // Android can show the runtime notification permission prompt directly.
       final androidPlugin = _notifications
           .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>();
-      final granted = await androidPlugin?.requestNotificationsPermission();
-      return granted ?? false;
-    }
-
-    if (Platform.isIOS) {
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      granted = await androidPlugin?.requestNotificationsPermission() ?? false;
+    } else if (Platform.isIOS) {
       // iOS needs an explicit alert/sound/badge permission request.
       final iosPlugin = _notifications
           .resolvePlatformSpecificImplementation<
-              IOSFlutterLocalNotificationsPlugin>();
-      final granted = await iosPlugin?.requestPermissions(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
-      return granted ?? false;
+            IOSFlutterLocalNotificationsPlugin
+          >();
+      granted =
+          await iosPlugin?.requestPermissions(
+            alert: true,
+            badge: true,
+            sound: true,
+          ) ??
+          false;
     }
 
-    return true;
+    await prefs.setBool(StorageKeys.systemNotificationsEnabled, granted);
+    if (granted) {
+      await _enableAppNotificationsIfUnset(prefs);
+    }
+    return granted;
+  }
+
+  /// Auto-enables the in-app notification toggle only if the user has never
+  /// explicitly configured it in Settings.
+  static Future<void> _enableAppNotificationsIfUnset(
+    SharedPreferences prefs,
+  ) async {
+    if (!prefs.containsKey(StorageKeys.notificationEnabled)) {
+      await prefs.setBool(StorageKeys.notificationEnabled, true);
+    }
+  }
+
+  /// Syncs OS notification permission state on app resume and reschedules
+  /// existing task reminders if permission was newly granted.
+  static Future<void> syncPermissionAndRescheduleOnResume({
+    List<TaskModel>? tasks,
+  }) async {
+    if (_isSyncingOnResume) return;
+    _isSyncingOnResume = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final enabled = await areSystemNotificationsEnabled();
+      final wasEnabled = prefs.getBool(StorageKeys.systemNotificationsEnabled);
+
+      if (enabled) {
+        await _enableAppNotificationsIfUnset(prefs);
+        final newlyGranted = wasEnabled != true;
+        if (newlyGranted && await isNotificationEnabled()) {
+          await rescheduleActiveRemindersForCurrentUser();
+          if (tasks != null) {
+            await checkAndNotifyOverdueTasks(tasks);
+          }
+        }
+      }
+
+      await prefs.setBool(StorageKeys.systemNotificationsEnabled, enabled);
+    } finally {
+      _isSyncingOnResume = false;
+    }
   }
 
   /// Re-schedule active reminders for the current user after notifications
@@ -259,13 +333,16 @@ class NotificationService {
   static Future<void> rescheduleActiveRemindersForCurrentUser() async {
     final repository = TaskRepository();
     final tasks = await repository.getAllTasksForCurrentUser();
+    final now = DateTime.now();
 
     for (final task in tasks) {
+      final hasFutureReminder =
+          task.reminderAt != null && task.reminderAt!.isAfter(now);
+      final hasFutureEndDate = task.endDate.isAfter(now);
       final shouldSchedule =
           !task.isCompleted &&
           task.hasReminder &&
-          task.reminderAt != null &&
-          task.reminderAt!.isAfter(DateTime.now());
+          (hasFutureReminder || hasFutureEndDate);
 
       if (shouldSchedule) {
         await scheduleTaskReminder(task);
@@ -326,8 +403,13 @@ class NotificationService {
       await _notifications.show(
         _overdueNotificationId,
         loc.translate('notification_overdue_title'),
-        loc.translate('notification_overdue_msg')
-            .replaceAll('{count}', overdue.toString()).replaceAll('{task}', (overdue > 1) ? loc.translate('tasks') : loc.translate('task')),
+        loc
+            .translate('notification_overdue_msg')
+            .replaceAll('{count}', overdue.toString())
+            .replaceAll(
+              '{task}',
+              (overdue > 1) ? loc.translate('tasks') : loc.translate('task'),
+            ),
         const NotificationDetails(
           android: AndroidNotificationDetails(
             AppConstants.notificationChannelId,
@@ -346,10 +428,10 @@ class NotificationService {
       );
 
       // Mark today as done
-      await prefs.setString(
-          StorageKeys.lastOverdueNotificationDate, todayStr);
+      await prefs.setString(StorageKeys.lastOverdueNotificationDate, todayStr);
       debugPrint(
-          '🔔 Showed overdue notification for ${overdueTasks.length} task(s)');
+        '🔔 Showed overdue notification for ${overdueTasks.length} task(s)',
+      );
     } catch (e) {
       debugPrint('🔔 Failed to show overdue notification: $e');
     }

@@ -38,6 +38,8 @@ class _SettingScreenState extends State<SettingScreen>
   final ValueNotifier<bool?> _batteryOptimizationDisabled = ValueNotifier(null);
   final ValueNotifier<bool> _isLoadingBatteryOptimization = ValueNotifier(true);
 
+  bool _isRecoveringNotifications = false;
+
   @override
   void initState() {
     super.initState();
@@ -83,13 +85,14 @@ class _SettingScreenState extends State<SettingScreen>
     final enabled = await NotificationService.areSystemNotificationsEnabled();
     final storage = StorageService();
     final wasEnabled = storage.readBool(StorageKeys.systemNotificationsEnabled);
-    final isPendingCheck = storage.readBool(StorageKeys.pendingNotificationCheck) ?? false;
+    final isPendingCheck =
+        storage.readBool(StorageKeys.pendingNotificationCheck) ?? false;
 
     if (mounted) {
       _systemNotificationsEnabled.value = enabled;
       _isLoadingSystemNotifications.value = false;
 
-      if (wasEnabled != null && wasEnabled != enabled) {
+      if (wasEnabled != enabled) {
         if (isPendingCheck) {
           final toastKey = enabled
               ? 'notification_access_activated'
@@ -101,16 +104,16 @@ class _SettingScreenState extends State<SettingScreen>
             }
           });
         }
-        
-        // ✨ NEW: Reschedule reminders if OS permission was just granted
-        if (enabled && _notificationsEnabled.value) {
-          WidgetsBinding.instance.addPostFrameCallback((_) async {
-            await NotificationService.rescheduleActiveRemindersForCurrentUser();
-            if (mounted) {
-              final tasks = context.read<TaskProvider>().tasks;
-              await NotificationService.checkAndNotifyOverdueTasks(tasks);
-            }
-          });
+
+        // Reschedule reminders if OS permission was just granted
+        if (enabled) {
+          await NotificationService.syncPermissionAndRescheduleOnResume();
+          await _loadNotificationPref();
+          if (mounted && _notificationsEnabled.value) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              _recoverNotifications();
+            });
+          }
         }
       }
     }
@@ -122,12 +125,33 @@ class _SettingScreenState extends State<SettingScreen>
     }
   }
 
+  Future<void> _recoverNotifications() async {
+    if (!mounted || _isRecoveringNotifications) return;
+    _isRecoveringNotifications = true;
+
+    try {
+      await NotificationService.rescheduleActiveRemindersForCurrentUser();
+      if (!mounted) return;
+      final tasks = context.read<TaskProvider>().tasks;
+      await NotificationService.checkAndNotifyOverdueTasks(tasks);
+    } catch (e) {
+      debugPrint('Failed to recover notifications: $e');
+      if (mounted) {
+        context.showErrorToast('Failed to recover notifications: $e');
+      }
+    } finally {
+      _isRecoveringNotifications = false;
+    }
+  }
+
   // Loads the OS-level battery optimization status for this app.
   // This tells us if Android restricts background execution, which could delay our scheduled task reminders.
   Future<void> _loadBatteryOptimizationStatus() async {
-    final status = await BatteryOptimizationService.isIgnoringBatteryOptimizations();
+    final status =
+        await BatteryOptimizationService.isIgnoringBatteryOptimizations();
     final storage = StorageService();
-    final isPendingCheck = storage.readBool(StorageKeys.pendingBatteryCheck) ?? false;
+    final isPendingCheck =
+        storage.readBool(StorageKeys.pendingBatteryCheck) ?? false;
     final lastStatus = storage.readBool('lastBatteryStatus');
 
     if (mounted) {
@@ -163,467 +187,512 @@ class _SettingScreenState extends State<SettingScreen>
     final themeProvider = context.watch<ThemeProvider>();
     final taskProvider = context.read<TaskProvider>();
     final theme = Theme.of(context);
+    final isCompact = context.isCompact;
+    final isExpanded = context.isExpanded;
+    final isShort = context.isShortViewport;
 
     return Scaffold(
-      body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        children: [
-          // ============================
-          // APPEARANCE SECTION
-          // ============================
-          _SectionHeader(
-            title: loc?.translate('appearance') ?? 'Appearance',
-            icon: Icons.palette_outlined,
-          ),
-          const SizedBox(height: 8),
-          Card(
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(
-                color: theme.dividerColor.withValues(alpha: 0.3),
-              ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: isCompact ? double.infinity : (isExpanded ? 760 : 640),
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: ListTile(
-                leading: Icon(
-                  themeProvider.isDarkMode
-                      ? Icons.dark_mode_rounded
-                      : themeProvider.isLightMode
-                      ? Icons.light_mode_rounded
-                      : Icons.brightness_auto_rounded,
-                  color: theme.colorScheme.primary,
-                ),
-                title: Text(
-                  loc?.translate('theme') ?? 'Theme',
-                  style: theme.textTheme.titleMedium,
-                ),
-                subtitle: Text(
-                  _getThemeLabel(themeProvider.themeMode, loc),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                trailing: SegmentedButton<ThemeMode>(
-                  segments: [
-                    ButtonSegment(
-                      value: ThemeMode.system,
-                      icon: const Icon(Icons.brightness_auto, size: 18),
-                      tooltip: loc?.translate('system_theme') ?? 'System',
-                    ),
-                    ButtonSegment(
-                      value: ThemeMode.light,
-                      icon: const Icon(Icons.light_mode, size: 18),
-                      tooltip: loc?.translate('light_theme') ?? 'Light',
-                    ),
-                    ButtonSegment(
-                      value: ThemeMode.dark,
-                      icon: const Icon(Icons.dark_mode, size: 18),
-                      tooltip: loc?.translate('dark_theme') ?? 'Dark',
-                    ),
-                  ],
-                  selected: {themeProvider.themeMode},
-                  onSelectionChanged: (selected) {
-                    themeProvider.setThemeMode(selected.first);
-                  },
-                  showSelectedIcon: false,
-                  style: const ButtonStyle(
-                    visualDensity: VisualDensity.compact,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                ),
+            child: ListView(
+              padding: EdgeInsets.symmetric(
+                horizontal: context.horizontalPadding,
+                vertical: isShort ? 8 : 16,
               ),
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          AnimatedBuilder(
-            animation: Listenable.merge([
-              _systemNotificationsEnabled,
-              _isLoadingSystemNotifications,
-            ]),
-            builder: (context, _) {
-              final sysNotifEnabled = _systemNotificationsEnabled.value;
-              final isLoadingSysNotif = _isLoadingSystemNotifications.value;
-              
-              return Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: theme.dividerColor.withValues(alpha: 0.3),
-                  ),
+              children: [
+                // ============================
+                // APPEARANCE SECTION
+                // ============================
+                _SectionHeader(
+                  title: loc?.translate('appearance') ?? 'Appearance',
+                  icon: Icons.palette_outlined,
                 ),
-                clipBehavior: Clip.antiAlias,
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Row(
-                    children: [
-                      Icon(
-                        sysNotifEnabled
-                            ? Icons.notifications_rounded
-                            : Icons.notifications_paused_rounded,
-                        color: sysNotifEnabled
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurfaceVariant,
+                const SizedBox(height: 8),
+                Card(
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: theme.dividerColor.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: ListTile(
+                      leading: Icon(
+                        themeProvider.isDarkMode
+                            ? Icons.dark_mode_rounded
+                            : themeProvider.isLightMode
+                            ? Icons.light_mode_rounded
+                            : Icons.brightness_auto_rounded,
+                        color: theme.colorScheme.primary,
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              loc?.translate('notification_access') ??
-                                  'Notification Access',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              isLoadingSysNotif
-                                  ? (loc?.translate('notification_access') ??
-                                        'Notification Access')
-                                  : sysNotifEnabled
-                                  ? (loc?.translate(
-                                          'notification_access_enabled',
-                                        ) ??
-                                        'Notifications are allowed for this device')
-                                  : (loc?.translate(
-                                          'notification_access_disabled',
-                                        ) ??
-                                        'Notifications are blocked. Open system settings to enable them'),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                      title: Text(
+                        loc?.translate('theme') ?? 'Theme',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      subtitle: Text(
+                        _getThemeLabel(themeProvider.themeMode, loc),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      GestureDetector(
-                        onTap: () async {
-                          final storage = StorageService();
-                          await storage.saveBool(StorageKeys.pendingNotificationCheck, true);
-                          await DeviceSettingsService.openNotificationSettings();
-                          // The change will be picked up by didChangeAppLifecycleState when resuming
+                      trailing: SegmentedButton<ThemeMode>(
+                        segments: [
+                          ButtonSegment(
+                            value: ThemeMode.system,
+                            icon: const Icon(Icons.brightness_auto, size: 18),
+                            tooltip: loc?.translate('system_theme') ?? 'System',
+                          ),
+                          ButtonSegment(
+                            value: ThemeMode.light,
+                            icon: const Icon(Icons.light_mode, size: 18),
+                            tooltip: loc?.translate('light_theme') ?? 'Light',
+                          ),
+                          ButtonSegment(
+                            value: ThemeMode.dark,
+                            icon: const Icon(Icons.dark_mode, size: 18),
+                            tooltip: loc?.translate('dark_theme') ?? 'Dark',
+                          ),
+                        ],
+                        selected: {themeProvider.themeMode},
+                        onSelectionChanged: (selected) {
+                          themeProvider.setThemeMode(selected.first);
                         },
-                        child: Icon(
-                          Icons.open_in_new_rounded,
-                          color: theme.colorScheme.primary,
+                        showSelectedIcon: false,
+                        style: const ButtonStyle(
+                          visualDensity: VisualDensity.compact,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              );
-            },
-          ),
 
-          const SizedBox(height: 12),
+                const SizedBox(height: 12),
 
-          Card(
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(
-                color: theme.dividerColor.withValues(alpha: 0.3),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Consumer<LocaleProvider>(
-                builder: (context, localeProvider, child) {
-                  return ListTile(
-                    leading: Icon(
-                      Icons.language_rounded,
-                      color: theme.colorScheme.primary,
-                    ),
-                    title: Text(
-                      loc?.translate('language') ?? 'Language',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
+                AnimatedBuilder(
+                  animation: Listenable.merge([
+                    _systemNotificationsEnabled,
+                    _isLoadingSystemNotifications,
+                  ]),
+                  builder: (context, _) {
+                    final sysNotifEnabled = _systemNotificationsEnabled.value;
+                    final isLoadingSysNotif =
+                        _isLoadingSystemNotifications.value;
+
+                    return Card(
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(
+                          color: theme.dividerColor.withValues(alpha: 0.3),
+                        ),
                       ),
-                    ),
-                    subtitle: Text(
-                      localeProvider.currentLocaleName,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                      clipBehavior: Clip.antiAlias,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: Row(
+                          children: [
+                            Icon(
+                              sysNotifEnabled
+                                  ? Icons.notifications_rounded
+                                  : Icons.notifications_paused_rounded,
+                              color: sysNotifEnabled
+                                  ? theme.colorScheme.primary
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    loc?.translate('notification_access') ??
+                                        'Notification Access',
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.bold),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    isLoadingSysNotif
+                                        ? (loc?.translate(
+                                                'notification_access',
+                                              ) ??
+                                              'Notification Access')
+                                        : sysNotifEnabled
+                                        ? (loc?.translate(
+                                                'notification_access_enabled',
+                                              ) ??
+                                              'Notifications are allowed for this device')
+                                        : (loc?.translate(
+                                                'notification_access_disabled',
+                                              ) ??
+                                              'Notifications are blocked. Open system settings to enable them'),
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            GestureDetector(
+                              onTap: () async {
+                                final storage = StorageService();
+                                await storage.saveBool(
+                                  StorageKeys.pendingNotificationCheck,
+                                  true,
+                                );
+                                await DeviceSettingsService.openNotificationSettings();
+                                // The change will be picked up by didChangeAppLifecycleState when resuming
+                              },
+                              child: Icon(
+                                Icons.open_in_new_rounded,
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
+                    );
+                  },
+                ),
+
+                const SizedBox(height: 12),
+
+                Card(
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: theme.dividerColor.withValues(alpha: 0.3),
                     ),
-                    trailing: SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(value: 'en', label: Text('EN')),
-                        ButtonSegment(value: 'hi', label: Text('HI')),
-                      ],
-                      selected: {localeProvider.locale.languageCode},
-                      onSelectionChanged: (selected) {
-                        final code = selected.first;
-                        if (code == 'en') {
-                          localeProvider.setEnglish();
-                        } else {
-                          localeProvider.setHindi();
-                        }
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Consumer<LocaleProvider>(
+                      builder: (context, localeProvider, child) {
+                        return ListTile(
+                          leading: Icon(
+                            Icons.language_rounded,
+                            color: theme.colorScheme.primary,
+                          ),
+                          title: Text(
+                            loc?.translate('language') ?? 'Language',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          subtitle: Text(
+                            localeProvider.currentLocaleName,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          trailing: SegmentedButton<String>(
+                            segments: const [
+                              ButtonSegment(value: 'en', label: Text('EN')),
+                              ButtonSegment(value: 'hi', label: Text('HI')),
+                            ],
+                            selected: {localeProvider.locale.languageCode},
+                            onSelectionChanged: (selected) {
+                              final code = selected.first;
+                              if (code == 'en') {
+                                localeProvider.setEnglish();
+                              } else {
+                                localeProvider.setHindi();
+                              }
+                            },
+                            showSelectedIcon: false,
+                            style: const ButtonStyle(
+                              visualDensity: VisualDensity.compact,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                        );
                       },
-                      showSelectedIcon: false,
-                      style: const ButtonStyle(
-                        visualDensity: VisualDensity.compact,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
                     ),
-                  );
-                },
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 24),
-
-          // ============================
-          // NOTIFICATIONS SECTION
-          // ============================
-          _SectionHeader(
-            title: loc?.translate('notifications') ?? 'Notifications',
-            icon: Icons.notifications_outlined,
-          ),
-          const SizedBox(height: 8),
-          
-          AnimatedBuilder(
-            animation: Listenable.merge([
-              _notificationsEnabled,
-              _isLoadingNotifPref,
-            ]),
-            builder: (context, _) {
-              final notifEnabled = _notificationsEnabled.value;
-              final isLoadingNotif = _isLoadingNotifPref.value;
-              
-              return Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: theme.dividerColor.withValues(alpha: 0.3),
                   ),
                 ),
-                clipBehavior: Clip.antiAlias,
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Row(
-                    children: [
-                      Icon(
-                        notifEnabled
-                            ? Icons.notifications_active_rounded
-                            : Icons.notifications_off_rounded,
-                        color: notifEnabled
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurfaceVariant,
+
+                const SizedBox(height: 24),
+
+                // ============================
+                // NOTIFICATIONS SECTION
+                // ============================
+                _SectionHeader(
+                  title: loc?.translate('notifications') ?? 'Notifications',
+                  icon: Icons.notifications_outlined,
+                ),
+                const SizedBox(height: 8),
+
+                AnimatedBuilder(
+                  animation: Listenable.merge([
+                    _notificationsEnabled,
+                    _isLoadingNotifPref,
+                  ]),
+                  builder: (context, _) {
+                    final notifEnabled = _notificationsEnabled.value;
+                    final isLoadingNotif = _isLoadingNotifPref.value;
+
+                    return Card(
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(
+                          color: theme.dividerColor.withValues(alpha: 0.3),
+                        ),
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
+                      clipBehavior: Clip.antiAlias,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: Row(
                           children: [
-                            Text(
-                              loc?.translate('task_reminders') ?? 'Task Reminders',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
+                            Icon(
                               notifEnabled
-                                  ? (loc?.translate('reminders_on_desc') ??
-                                        'Get reminded 1 hour before tasks are due')
-                                  : (loc?.translate('reminders_off_desc') ??
-                                        'No task reminder notifications'),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
+                                  ? Icons.notifications_active_rounded
+                                  : Icons.notifications_off_rounded,
+                              color: notifEnabled
+                                  ? theme.colorScheme.primary
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    loc?.translate('task_reminders') ??
+                                        'Task Reminders',
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.bold),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    notifEnabled
+                                        ? (loc?.translate(
+                                                'reminders_on_desc',
+                                              ) ??
+                                              'Get reminded 1 hour before tasks are due')
+                                        : (loc?.translate(
+                                                'reminders_off_desc',
+                                              ) ??
+                                              'No task reminder notifications'),
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
                               ),
+                            ),
+                            const SizedBox(width: 8),
+                            Switch.adaptive(
+                              value: isLoadingNotif ? true : notifEnabled,
+                              onChanged: isLoadingNotif
+                                  ? null
+                                  : (value) async {
+                                      final newTargetState = value;
+                                      final titleKey = newTargetState
+                                          ? 'task_reminders_dialog_title_enable'
+                                          : 'task_reminders_dialog_title_disable';
+                                      final messageKey = newTargetState
+                                          ? 'task_reminders_dialog_message_enable'
+                                          : 'task_reminders_dialog_message_disable';
+
+                                      final confirmed = await context
+                                          .showCustomConfirmDialog(
+                                            title:
+                                                loc?.translate(titleKey) ??
+                                                (newTargetState
+                                                    ? 'Enable Task Reminders?'
+                                                    : 'Disable Task Reminders?'),
+                                            message:
+                                                loc?.translate(messageKey) ??
+                                                '',
+                                            icon: newTargetState
+                                                ? Icons
+                                                      .notifications_active_rounded
+                                                : Icons
+                                                      .notifications_off_rounded,
+                                            iconColor: newTargetState
+                                                ? theme.colorScheme.primary
+                                                : theme.colorScheme.error,
+                                          );
+
+                                      if (confirmed == true &&
+                                          context.mounted) {
+                                        _notificationsEnabled.value =
+                                            newTargetState;
+                                        await taskProvider
+                                            .updateNotificationPreference(
+                                              newTargetState,
+                                            );
+                                        if (context.mounted) {
+                                          final toastKey = newTargetState
+                                              ? 'task_reminders_activated'
+                                              : 'task_reminders_deactivated';
+                                          context.showSuccessToast(toastKey);
+                                        }
+                                      }
+                                    },
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Switch.adaptive(
-                        value: isLoadingNotif ? true : notifEnabled,
-                        onChanged: isLoadingNotif
-                            ? null
-                            : (value) async {
-                                final newTargetState = value;
-                                final titleKey = newTargetState
-                                    ? 'task_reminders_dialog_title_enable'
-                                    : 'task_reminders_dialog_title_disable';
-                                final messageKey = newTargetState
-                                    ? 'task_reminders_dialog_message_enable'
-                                    : 'task_reminders_dialog_message_disable';
-
-                                final confirmed = await context
-                                    .showCustomConfirmDialog(
-                                      title:
-                                          loc?.translate(titleKey) ??
-                                          (newTargetState
-                                              ? 'Enable Task Reminders?'
-                                              : 'Disable Task Reminders?'),
-                                      message: loc?.translate(messageKey) ?? '',
-                                      icon: newTargetState
-                                          ? Icons.notifications_active_rounded
-                                          : Icons.notifications_off_rounded,
-                                      iconColor: newTargetState
-                                          ? theme.colorScheme.primary
-                                          : theme.colorScheme.error,
-                                    );
-
-                                if (confirmed == true && context.mounted) {
-                                  _notificationsEnabled.value = newTargetState;
-                                  await taskProvider.updateNotificationPreference(
-                                    newTargetState,
-                                  );
-                                  if (context.mounted) {
-                                    final toastKey = newTargetState
-                                        ? 'task_reminders_activated'
-                                        : 'task_reminders_deactivated';
-                                    context.showSuccessToast(toastKey);
-                                  }
-                                }
-                              },
-                      ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
-              );
-            },
-          ),
 
-          const SizedBox(height: 12),
+                const SizedBox(height: 12),
 
-          AnimatedBuilder(
-            animation: Listenable.merge([
-              _batteryOptimizationDisabled,
-              _isLoadingBatteryOptimization,
-            ]),
-            builder: (context, _) {
-              final batteryDisabled = _batteryOptimizationDisabled.value;
-              final isLoadingBattery = _isLoadingBatteryOptimization.value;
-              
-              return Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: theme.dividerColor.withValues(alpha: 0.3),
-                  ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Row(
-                    children: [
-                      Icon(
-                        !(batteryDisabled ?? false)
-                            ? Icons.battery_alert_outlined
-                            : Icons.battery_saver_outlined,
-                        color: !(batteryDisabled ?? false)
-                            ? theme.colorScheme.onSurfaceVariant
-                            : theme.colorScheme.primary,
+                AnimatedBuilder(
+                  animation: Listenable.merge([
+                    _batteryOptimizationDisabled,
+                    _isLoadingBatteryOptimization,
+                  ]),
+                  builder: (context, _) {
+                    final batteryDisabled = _batteryOptimizationDisabled.value;
+                    final isLoadingBattery =
+                        _isLoadingBatteryOptimization.value;
+
+                    return Card(
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(
+                          color: theme.dividerColor.withValues(alpha: 0.3),
+                        ),
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
+                      clipBehavior: Clip.antiAlias,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: Row(
                           children: [
-                            Text(
-                              loc?.translate('battery_optimization') ??
-                                  'Battery Optimization',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
+                            Icon(
+                              !(batteryDisabled ?? false)
+                                  ? Icons.battery_alert_outlined
+                                  : Icons.battery_saver_outlined,
+                              color: !(batteryDisabled ?? false)
+                                  ? theme.colorScheme.onSurfaceVariant
+                                  : theme.colorScheme.primary,
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    loc?.translate('battery_optimization') ??
+                                        'Battery Optimization',
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.bold),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    _batteryOptimizationSubtitle(
+                                      isLoadingBattery,
+                                      batteryDisabled,
+                                      loc,
+                                    ),
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              _batteryOptimizationSubtitle(isLoadingBattery, batteryDisabled, loc),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
+                            const SizedBox(width: 8),
+                            Switch.adaptive(
+                              value: !(batteryDisabled ?? false),
+                              onChanged:
+                                  isLoadingBattery || batteryDisabled == null
+                                  ? null
+                                  : (value) async {
+                                      final newTargetActive = value;
+
+                                      final titleKey = newTargetActive
+                                          ? 'battery_optimization_dialog_title_enable'
+                                          : 'battery_optimization_dialog_title_disable';
+                                      final messageKey = newTargetActive
+                                          ? 'battery_optimization_dialog_message_enable'
+                                          : 'battery_optimization_dialog_message_disable';
+
+                                      final confirmed = await context
+                                          .showCustomConfirmDialog(
+                                            title:
+                                                loc?.translate(titleKey) ??
+                                                (newTargetActive
+                                                    ? 'Enable Battery Optimization?'
+                                                    : 'Disable Battery Optimization?'),
+                                            message:
+                                                loc?.translate(messageKey) ??
+                                                '',
+                                            icon: newTargetActive
+                                                ? Icons.battery_alert_outlined
+                                                : Icons.battery_saver_outlined,
+                                            iconColor: newTargetActive
+                                                ? theme.colorScheme.error
+                                                : theme.colorScheme.primary,
+                                          );
+
+                                      if (confirmed == true &&
+                                          context.mounted) {
+                                        final storage = StorageService();
+                                        await storage.saveBool(
+                                          StorageKeys.pendingBatteryCheck,
+                                          true,
+                                        );
+                                        await storage.saveBool(
+                                          'lastBatteryStatus',
+                                          batteryDisabled,
+                                        );
+
+                                        await BatteryOptimizationService.openSettings(
+                                          requestIgnore: !newTargetActive,
+                                        );
+                                        // The change will be picked up by didChangeAppLifecycleState when resuming
+                                      }
+                                    },
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Switch.adaptive(
-                        value: !(batteryDisabled ?? false),
-                        onChanged:
-                            isLoadingBattery ||
-                                batteryDisabled == null
-                            ? null
-                            : (value) async {
-                                final newTargetActive = value;
+                    );
+                  },
+                ),
 
-                                final titleKey = newTargetActive
-                                    ? 'battery_optimization_dialog_title_enable'
-                                    : 'battery_optimization_dialog_title_disable';
-                                final messageKey = newTargetActive
-                                    ? 'battery_optimization_dialog_message_enable'
-                                    : 'battery_optimization_dialog_message_disable';
+                const SizedBox(height: 24),
 
-                                final confirmed = await context
-                                    .showCustomConfirmDialog(
-                                      title:
-                                          loc?.translate(titleKey) ??
-                                          (newTargetActive
-                                              ? 'Enable Battery Optimization?'
-                                              : 'Disable Battery Optimization?'),
-                                      message: loc?.translate(messageKey) ?? '',
-                                      icon: newTargetActive
-                                          ? Icons.battery_alert_outlined
-                                          : Icons.battery_saver_outlined,
-                                      iconColor: newTargetActive
-                                          ? theme.colorScheme.error
-                                          : theme.colorScheme.primary,
-                                    );
-
-                                if (confirmed == true && context.mounted) {
-                                  final storage = StorageService();
-                                  await storage.saveBool(StorageKeys.pendingBatteryCheck, true);
-                                  await storage.saveBool('lastBatteryStatus', batteryDisabled);
-
-                                  await BatteryOptimizationService.openSettings(
-                                    requestIgnore: !newTargetActive,
-                                  );
-                                  // The change will be picked up by didChangeAppLifecycleState when resuming
-                                }
-                              },
-                      ),
-                    ],
+                // ============================
+                // DATA MANAGEMENT SECTION
+                // ============================
+                _SectionHeader(
+                  title: loc?.translate('data_management') ?? 'Data Management',
+                  icon: Icons.storage_rounded,
+                ),
+                const SizedBox(height: 8),
+                Card(
+                  child: context.themedOutlinedButton(
+                    label:
+                        loc?.translate('delete_all_tasks') ??
+                        'Delete All Tasks',
+                    onPressed: () => _handleDeleteAllTasks(context, loc),
+                    color: AppColors.error,
+                    icon: Icons.delete_outline_outlined,
                   ),
                 ),
-              );
-            },
-          ),
-
-          const SizedBox(height: 24),
-
-          // ============================
-          // DATA MANAGEMENT SECTION
-          // ============================
-          _SectionHeader(
-            title: loc?.translate('data_management') ?? 'Data Management',
-            icon: Icons.storage_rounded,
-          ),
-          const SizedBox(height: 8),
-          Card(
-            child: context.themedOutlinedButton(
-              label: loc?.translate('delete_all_tasks') ?? 'Delete All Tasks',
-              onPressed: () => _handleDeleteAllTasks(context, loc),
-              color: AppColors.error,
-              icon: Icons.delete_outline_outlined,
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -671,7 +740,11 @@ class _SettingScreenState extends State<SettingScreen>
     }
   }
 
-  String _batteryOptimizationSubtitle(bool isLoading, bool? disabled, AppLocalizations? loc) {
+  String _batteryOptimizationSubtitle(
+    bool isLoading,
+    bool? disabled,
+    AppLocalizations? loc,
+  ) {
     if (isLoading) {
       return loc?.translate('battery_optimization') ?? 'Battery Optimization';
     }

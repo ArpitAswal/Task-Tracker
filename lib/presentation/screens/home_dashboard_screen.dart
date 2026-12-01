@@ -4,11 +4,13 @@ import 'package:flutter_slider_drawer/flutter_slider_drawer.dart';
 import 'package:popup_card/popup_card.dart';
 import 'package:provider/provider.dart';
 import 'package:task_tracker/core/localization/app_localizations.dart';
+import 'package:task_tracker/core/services/notification_service.dart';
 import 'package:task_tracker/core/utils/extensions/context_extension.dart';
 import 'package:task_tracker/presentation/screens/profile/profile_screen.dart';
 import 'package:task_tracker/presentation/screens/setting/setting_screen.dart';
 import 'package:task_tracker/presentation/screens/task/task_screen.dart';
 import 'package:task_tracker/presentation/screens/task/widgets/slider_widget.dart';
+import 'package:task_tracker/presentation/screens/task/widgets/task_filter_bar.dart';
 import 'package:task_tracker/presentation/screens/task/widgets/task_popup_widget.dart';
 import 'package:task_tracker/presentation/screens/leaderboard/leaderboard_screen.dart';
 
@@ -49,15 +51,12 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
       curve: Curves.easeInOut,
     );
     _fadeController.forward(from: 0.0);
-    _tabCnt.addListener(() {
-      _taskProvider.setTabViewIndex(_tabCnt.index);
-    });
 
     // Wire streak callback: when a task is completed, update the user's streak
     _taskProvider.onTaskCompleted = () {
       _authProvider.updateStreak();
     };
-    
+
     // Wire streak callback: reverse streak if no other tasks remain completed today
     _taskProvider.onTaskIncomplete = (hasOtherTasks) {
       _authProvider.decrementStreakIfNoOtherTasksToday(hasOtherTasks);
@@ -76,6 +75,11 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _authProvider.checkStreakDecay();
+      // If user enabled OS notification permissions while away in Settings,
+      // recover and reschedule reminders for existing pending tasks.
+      NotificationService.syncPermissionAndRescheduleOnResume(
+        tasks: _taskProvider.tasks,
+      );
     }
   }
 
@@ -101,7 +105,9 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
             isDraggable: false,
             key: _dKey,
             animationDuration: 600,
-            sliderOpenSize: (context.isTablet) ? context.screenWidth * 0.7 : context.screenWidth * 0.75,
+            sliderOpenSize: (context.isTablet)
+                ? context.screenWidth * 0.7
+                : context.screenWidth * 0.75,
             backgroundColor: theme.scaffoldBackgroundColor,
             appBar: SliderAppBar(
               config: SliderAppBarConfig(
@@ -125,7 +131,33 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
                   ),
                 ),
                 drawerIconColor: theme.colorScheme.primary,
-                drawerIconSize: (context.isTablet) ? 38 : 28
+                drawerIconSize: (context.isTablet) ? 38 : 28,
+                // Show task filter button only on Task Tracker tab (index 0);
+                // keep symmetric width on other tabs so titles remain centered.
+                trailing: ValueListenableBuilder<int>(
+                  valueListenable: _taskProvider.drawerIndex,
+                  builder: (context, index, _) {
+                    if (index != 0) {
+                      return const SizedBox(width: 48);
+                    }
+                    return Selector<TaskProvider, bool>(
+                      selector: (_, provider) => provider.tabviewIndex == 1,
+                      builder: (context, isCompletedTab, _) {
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 4),
+                          child: FilterTriggerButton(
+                            isCompletedTab: isCompletedTab,
+                            onBeforeOpen: () {
+                              if (_dKey.currentState?.isDrawerOpen ?? false) {
+                                _dKey.currentState?.closeSlider();
+                              }
+                            },
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
               ),
             ),
             slider: MySlider(
@@ -165,16 +197,25 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
                     width: 2.0,
                   ),
                 ),
-                child: AddTaskSheet(
-                  provider: _taskProvider,
-                  popupTitle: _localizations?.translate("add_task") ?? "",
+                // Constrain popup width on tablet/desktop and bound height for short screens.
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: context.isCompact ? double.infinity : 540,
+                    maxHeight: context.screenHeight * 0.85,
+                  ),
+                  child: AddTaskSheet(
+                    provider: _taskProvider,
+                    popupTitle: _localizations?.translate("add_task") ?? "",
+                  ),
                 ),
               ),
               child: CircleAvatar(
                 foregroundColor: theme.colorScheme.onSecondary,
                 radius: (context.isTablet) ? 32 : 24,
-                child: Icon(Icons.add_task_outlined,
-                size: (context.isTablet) ? 40 : 32),
+                child: Icon(
+                  Icons.add_task_outlined,
+                  size: (context.isTablet) ? 40 : 32,
+                ),
               ),
             );
           },

@@ -132,12 +132,8 @@ extension WidgetExtensions on BuildContext {
             : Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (icon != null) ...[
-                    Icon(icon, size: (isTablet ? 36 : 24)),
-                  ],
-                  Text(
-                    label,
-                  ),
+                  if (icon != null) ...[Icon(icon, size: (isTablet ? 36 : 24))],
+                  Text(label),
                 ],
               ),
       ),
@@ -153,7 +149,7 @@ extension WidgetExtensions on BuildContext {
     IconData? icon,
     double? height,
     double? width,
-    Color? color
+    Color? color,
   }) {
     final theme = Theme.of(this);
     height = isTablet ? 62 : 44;
@@ -166,9 +162,11 @@ extension WidgetExtensions on BuildContext {
         style: OutlinedButton.styleFrom(
           foregroundColor: color ?? theme.colorScheme.primary,
           side: BorderSide(
-            color: color?.withValues(alpha: 0.4) ?? theme.colorScheme.primary.withValues(
-              alpha: isDarkMode ? 0.8 : 0.4,
-            ),
+            color:
+                color?.withValues(alpha: 0.4) ??
+                theme.colorScheme.primary.withValues(
+                  alpha: isDarkMode ? 0.8 : 0.4,
+                ),
             width: 1.5,
           ),
           shape: RoundedRectangleBorder(
@@ -212,9 +210,7 @@ extension WidgetExtensions on BuildContext {
       child: ElevatedButton(
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.error.withValues(
-            alpha: 0.1,
-          ),
+          backgroundColor: AppColors.error.withValues(alpha: 0.1),
           foregroundColor: AppColors.error,
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -242,7 +238,7 @@ extension WidgetExtensions on BuildContext {
   }
 
   /// Creates a themed button for tab switching or segmented control.
-  /// 
+  ///
   /// [isSelected] - Toggles between Elevated (selected) and Outlined (unselected) styles.
   Widget themedTabButton({
     required String label,
@@ -256,8 +252,12 @@ extension WidgetExtensions on BuildContext {
       return ElevatedButton(
         onPressed: onPressed,
         style: theme.elevatedButtonTheme.style?.copyWith(
-          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 4)),
-          shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: borderRadius)),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(vertical: 4),
+          ),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: borderRadius),
+          ),
         ),
         child: Text(label),
       );
@@ -265,8 +265,12 @@ extension WidgetExtensions on BuildContext {
       return OutlinedButton(
         onPressed: onPressed,
         style: theme.outlinedButtonTheme.style?.copyWith(
-          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 4)),
-          shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: borderRadius)),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(vertical: 4),
+          ),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: borderRadius),
+          ),
         ),
         child: Text(label),
       );

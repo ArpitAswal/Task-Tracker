@@ -179,8 +179,8 @@ class UserModel extends HiveObject {
       displayName: json['displayName'] as String?,
       photoUrl: json['photoUrl'] as String?,
       createdAt: json['createdAt'] != null
-       ? (json['createdAt'] as Timestamp).toDate()
-      : DateTime.now(),
+          ? (json['createdAt'] as Timestamp).toDate()
+          : DateTime.now(),
       lastLoginAt: json['lastLoginAt'] != null
           ? (json['lastLoginAt'] as Timestamp).toDate()
           : null,

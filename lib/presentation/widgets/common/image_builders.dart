@@ -22,11 +22,11 @@ class ImageBuilders {
   }
 
   static Widget fadeFrame(
-      BuildContext context,
-      Widget child,
-      int? frame,
-      bool wasSynchronouslyLoaded,
-      ) {
+    BuildContext context,
+    Widget child,
+    int? frame,
+    bool wasSynchronouslyLoaded,
+  ) {
     if (wasSynchronouslyLoaded) return child;
     return AnimatedOpacity(
       opacity: frame == null ? 0 : 1,

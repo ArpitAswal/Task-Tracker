@@ -13,7 +13,12 @@ class MySlider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final List<IconData> icons = [Icons.home, Icons.person, Icons.leaderboard, Icons.settings];
+    final List<IconData> icons = [
+      Icons.home,
+      Icons.person,
+      Icons.leaderboard,
+      Icons.settings,
+    ];
     final List<String> texts = [
       loc?.translate('home') ?? 'Home',
       loc?.translate('profile_label') ?? 'Profile',
@@ -52,7 +57,10 @@ class MySlider extends StatelessWidget {
       alignment: Alignment.centerLeft,
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Theme.of(context).colorScheme.primary, Theme.of(context).scaffoldBackgroundColor],
+          colors: [
+            Theme.of(context).colorScheme.primary,
+            Theme.of(context).scaffoldBackgroundColor,
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -72,9 +80,15 @@ class MySlider extends StatelessWidget {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemBuilder: (ctx, i) => ListTile(
-                contentPadding:  EdgeInsets.symmetric(horizontal: (context.isTablet) ? 4 : 0),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: (context.isTablet) ? 4 : 0,
+                ),
                 horizontalTitleGap: 20,
-                leading: Icon(icons[i], color: Colors.white, size: (context.isTablet) ? 48 : 30),
+                leading: Icon(
+                  icons[i],
+                  color: Colors.white,
+                  size: (context.isTablet) ? 48 : 30,
+                ),
                 title: Text(
                   texts[i],
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(

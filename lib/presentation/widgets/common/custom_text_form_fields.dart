@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:task_tracker/core/utils/extensions/context_extension.dart';
 
-
 class CustomTextField extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode? focusNode;
@@ -25,6 +24,7 @@ class CustomTextField extends StatelessWidget {
   final List<TextInputFormatter>? inputFormatters;
   final TextCapitalization textCapitalization;
   final EdgeInsets? contentPadding;
+  final Iterable<String>? autofillHints;
 
   const CustomTextField({
     super.key,
@@ -49,6 +49,7 @@ class CustomTextField extends StatelessWidget {
     this.inputFormatters,
     this.textCapitalization = TextCapitalization.none,
     this.contentPadding,
+    this.autofillHints,
   });
 
   @override
@@ -70,11 +71,14 @@ class CustomTextField extends StatelessWidget {
       onFieldSubmitted: onFieldSubmitted,
       inputFormatters: inputFormatters,
       textCapitalization: textCapitalization,
+      autofillHints: autofillHints,
       style: Theme.of(context).textTheme.bodyLarge,
       decoration: InputDecoration(
         labelText: labelText,
         hintText: hintText,
-        prefixIcon: prefixIcon != null ? Icon(prefixIcon, size: context.isTablet ? 36 : 22) : null,
+        prefixIcon: prefixIcon != null
+            ? Icon(prefixIcon, size: context.isTablet ? 36 : 22)
+            : null,
         suffixIcon: suffixIcon,
         contentPadding: contentPadding,
         fillColor: Theme.of(context).scaffoldBackgroundColor,
@@ -93,6 +97,7 @@ class PasswordTextField extends StatefulWidget {
   final void Function(String)? onChanged;
   final void Function(String)? onFieldSubmitted;
   final TextInputAction? textInputAction;
+  final Iterable<String>? autofillHints;
 
   const PasswordTextField({
     super.key,
@@ -104,6 +109,7 @@ class PasswordTextField extends StatefulWidget {
     this.onChanged,
     this.onFieldSubmitted,
     this.textInputAction,
+    this.autofillHints,
   });
 
   @override
@@ -129,7 +135,9 @@ class _PasswordTextFieldState extends State<PasswordTextField> {
       prefixIcon: Icons.lock_outline,
       suffixIcon: IconButton(
         icon: Icon(
-          _obscureText ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+          _obscureText
+              ? Icons.visibility_outlined
+              : Icons.visibility_off_outlined,
         ),
         onPressed: _toggleVisibility,
       ),
@@ -139,6 +147,7 @@ class _PasswordTextFieldState extends State<PasswordTextField> {
       validator: widget.validator,
       onChanged: widget.onChanged,
       onFieldSubmitted: widget.onFieldSubmitted,
+      autofillHints: widget.autofillHints ?? const [AutofillHints.password],
     );
   }
 }
@@ -152,6 +161,7 @@ class EmailTextField extends StatelessWidget {
   final void Function(String)? onChanged;
   final void Function(String)? onFieldSubmitted;
   final TextInputAction? textInputAction;
+  final Iterable<String>? autofillHints;
 
   const EmailTextField({
     super.key,
@@ -163,6 +173,7 @@ class EmailTextField extends StatelessWidget {
     this.onChanged,
     this.onFieldSubmitted,
     this.textInputAction,
+    this.autofillHints,
   });
 
   @override
@@ -179,6 +190,7 @@ class EmailTextField extends StatelessWidget {
       onChanged: onChanged,
       onFieldSubmitted: onFieldSubmitted,
       textCapitalization: TextCapitalization.none,
+      autofillHints: autofillHints ?? const [AutofillHints.email],
     );
   }
 }

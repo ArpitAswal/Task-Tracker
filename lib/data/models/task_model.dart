@@ -242,6 +242,7 @@ class TaskModel extends HiveObject {
     DateTime? completedAt,
     TaskCategory? category,
     bool clearReminder = false,
+    bool clearCompletedAt = false,
   }) {
     return TaskModel(
       id: id ?? this.id,
@@ -255,7 +256,7 @@ class TaskModel extends HiveObject {
       reminderAt: clearReminder ? null : (reminderAt ?? this.reminderAt),
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
-      completedAt: completedAt ?? this.completedAt,
+      completedAt: clearCompletedAt ? null : (completedAt ?? this.completedAt),
       category: category ?? this.category,
     );
   }
@@ -318,7 +319,7 @@ class TaskModel extends HiveObject {
 
   /// Get category as String
   String get categoryString {
-    switch (category){
+    switch (category) {
       case TaskCategory.personal:
         return 'personal';
       case TaskCategory.work:
@@ -339,7 +340,6 @@ class TaskModel extends HiveObject {
         return AppColors.error; // Red for high
     }
   }
-
 
   /// Get priority color (for UI)
   Color get categoryColor {

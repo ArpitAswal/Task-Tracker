@@ -24,18 +24,36 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   List<OnboardingModel> get _onboardingPages => [
     OnboardingModel(
       image: AppConstants.onboardingFirst,
-      title: AppLocalizations.of(context)?.translate('onboarding_first_title') ?? '',
-      description: AppLocalizations.of(context)?.translate('onboarding_first_description') ?? '',
+      title:
+          AppLocalizations.of(context)?.translate('onboarding_first_title') ??
+          '',
+      description:
+          AppLocalizations.of(
+            context,
+          )?.translate('onboarding_first_description') ??
+          '',
     ),
     OnboardingModel(
       image: AppConstants.onboardingSecond,
-      title: AppLocalizations.of(context)?.translate('onboarding_second_title') ?? '',
-      description: AppLocalizations.of(context)?.translate('onboarding_second_description') ?? '',
+      title:
+          AppLocalizations.of(context)?.translate('onboarding_second_title') ??
+          '',
+      description:
+          AppLocalizations.of(
+            context,
+          )?.translate('onboarding_second_description') ??
+          '',
     ),
     OnboardingModel(
       image: AppConstants.onboardingThird,
-      title: AppLocalizations.of(context)?.translate('onboarding_third_title') ?? '',
-      description: AppLocalizations.of(context)?.translate('onboarding_third_description') ?? '',
+      title:
+          AppLocalizations.of(context)?.translate('onboarding_third_title') ??
+          '',
+      description:
+          AppLocalizations.of(
+            context,
+          )?.translate('onboarding_third_description') ??
+          '',
     ),
     // Add more onboarding pages here in the future
   ];
