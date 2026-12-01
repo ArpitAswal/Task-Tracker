@@ -42,8 +42,8 @@ class TaskRepository {
     // Update timestamps
     final newTask = task.copyWith(updatedAt: DateTime.now());
 
-    // Fire-and-forget cloud write (Firestore handles offline caching automatically)
-    _firestore
+    // Cloud write observed (Firestore handles offline caching automatically)
+    await _firestore
         .collection(FirebaseCollections.tasks)
         .doc(newTask.userId)
         .collection(FirebaseCollections.userTasks)
@@ -166,8 +166,8 @@ class TaskRepository {
     // Update timestamp
     final updatedTask = task.copyWith(updatedAt: DateTime.now());
 
-    // Fire-and-forget cloud write (Firestore handles offline caching automatically)
-    _firestore
+    // Cloud write observed (Firestore handles offline caching automatically)
+    await _firestore
         .collection(FirebaseCollections.tasks)
         .doc(uid)
         .collection(FirebaseCollections.userTasks)
@@ -186,8 +186,8 @@ class TaskRepository {
     final uid = _authUser.currentUser?.uid;
     if (uid == null) throw Exception('User not authenticated');
 
-    // Fire-and-forget cloud delete (Firestore handles offline caching automatically)
-    _firestore
+    // Cloud delete observed (Firestore handles offline caching automatically)
+    await _firestore
         .collection(FirebaseCollections.tasks)
         .doc(uid)
         .collection(FirebaseCollections.userTasks)
@@ -286,8 +286,8 @@ class TaskRepository {
 
   /// Increment the completed tasks count for a specific user
   Future<void> completedTaskCount(String uid, bool isInc) async {
-    // Fire-and-forget cloud write
-    _firestore.collection(FirebaseCollections.users).doc(uid).update({
+    // Cloud write observed
+    await _firestore.collection(FirebaseCollections.users).doc(uid).update({
       'completedTasksCount': (isInc)
           ? FieldValue.increment(1)
           : FieldValue.increment(-1),

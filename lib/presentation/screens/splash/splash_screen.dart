@@ -35,11 +35,18 @@ class _SplashScreenState extends State<SplashScreen> {
 
     String nextRoute = AppRoutes.onboarding;
 
-    if (authProvider.isAuthenticated && authProvider.isEmailVerify) {
-      nextRoute =
-          AppRoutes.home; // Replace with your explicit home route string
+    final isEmailVerified =
+        authProvider.isEmailVerify ||
+        (authProvider.firebaseAuth?.currentUser?.emailVerified ?? false);
+
+    if (authProvider.isAuthenticated) {
+      if (isEmailVerified) {
+        nextRoute = AppRoutes.home;
+      } else {
+        nextRoute = AppRoutes.emailVerify;
+      }
     } else if (onboardingCompleted) {
-      nextRoute = AppRoutes.login; // Replace with your login route string
+      nextRoute = AppRoutes.login;
     }
 
     // Safely remove the splash screen from the backstack completely

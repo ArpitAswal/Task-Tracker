@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -57,18 +59,48 @@ class MyApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         // Theme Provider
-        ChangeNotifierProvider(create: (_) => ThemeProvider()..initialize()),
+        ChangeNotifierProvider(
+          create: (_) {
+            final provider = ThemeProvider();
+            unawaited(provider.initialize().catchError((Object e) {
+              debugPrint('ThemeProvider init error: $e');
+            }));
+            return provider;
+          },
+        ),
 
         // Locale Provider
-        ChangeNotifierProvider(create: (_) => LocaleProvider()..initialize()),
+        ChangeNotifierProvider(
+          create: (_) {
+            final provider = LocaleProvider();
+            unawaited(provider.initialize().catchError((Object e) {
+              debugPrint('LocaleProvider init error: $e');
+            }));
+            return provider;
+          },
+        ),
 
         // Auth Provider
         ChangeNotifierProvider(
-          create: (_) => AuthProvider()..initialize(),
+          create: (_) {
+            final provider = AuthProvider();
+            unawaited(provider.initialize().catchError((Object e) {
+              debugPrint('AuthProvider init error: $e');
+            }));
+            return provider;
+          },
           lazy: false, // This forces the provider to instantiate immediately
         ),
 
-        ChangeNotifierProvider(create: (_) => TaskProvider()..initialize()),
+        ChangeNotifierProvider(
+          create: (_) {
+            final provider = TaskProvider();
+            unawaited(provider.initialize().catchError((Object e) {
+              debugPrint('TaskProvider init error: $e');
+            }));
+            return provider;
+          },
+        ),
       ],
       child: Consumer2<ThemeProvider, LocaleProvider>(
         builder: (context, themeProvider, localeProvider, _) {

@@ -10,6 +10,7 @@ import '../../presentation/screens/home_dashboard_screen.dart';
 import '../../presentation/screens/onboarding/onboarding_screen.dart';
 import '../../presentation/screens/setting/setting_screen.dart';
 import '../../presentation/screens/splash/splash_screen.dart';
+import '../../presentation/screens/legal/markdown_viewer_screen.dart';
 
 /// ✅ CORRECTED: Centralized route management for the entire app
 ///
@@ -58,6 +59,8 @@ class AppRoutes {
   static const String signup = '/signup';
   static const String forgotPassword = '/forgot-password';
   static const String emailVerify = '/email-verification';
+  static const String terms = '/terms';
+  static const String privacy = '/privacy';
 
   /// Onboarding route
   static const String onboarding = '/onboarding';
@@ -243,6 +246,27 @@ class AppRoutes {
           TransitionType.fade,
         );
 
+      case terms:
+        final args = arguments as Map<String, dynamic>?;
+        return _buildRoute(
+          MarkdownViewerScreen(
+            title: args?['title'] as String? ?? 'Terms of Service',
+            assetPath: args?['assetPath'] as String? ?? 'assets/legal/terms.md',
+          ),
+          settings,
+        );
+
+      case privacy:
+        final args = arguments as Map<String, dynamic>?;
+        return _buildRoute(
+          MarkdownViewerScreen(
+            title: args?['title'] as String? ?? 'Privacy Policy',
+            assetPath:
+                args?['assetPath'] as String? ?? 'assets/legal/privacy.md',
+          ),
+          settings,
+        );
+
       // ========================================================================
       // ONBOARDING
       // ========================================================================
@@ -329,15 +353,10 @@ class AppRoutes {
         return _buildRoute(const ProfileScreen(), settings);
 
       case setting:
-        return _buildRoute(
-          const SettingScreen(),
-          settings,
-        );
+        return _buildRoute(const SettingScreen(), settings);
 
       case profileSetup:
-        return _buildRoute(
-          const ProfileSetup(), settings
-        );
+        return _buildRoute(const ProfileSetup(), settings);
 
       // ========================================================================
       // DEFAULT (404)

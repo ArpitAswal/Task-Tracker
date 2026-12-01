@@ -75,12 +75,15 @@ class AppLocalizations {
       // Login Screen
       'login_title': 'Login',
       'login_subtitle': 'By signing in, you agree to our',
-      'terms_privacy': 'Terms & Privacy Policy.',
+      'terms_service': 'Terms of Service',
+      'privacy_policy': 'Privacy Policy',
 
       // Signup Screen
       'signup_title': 'Welcome',
       'signup_subtitle': 'By signing up, you agree to our',
       'create_account': 'Create Account',
+      'confirm_password': 'Confirm Password',
+      'passwords_dont_match': 'Passwords do not match',
 
       // Forgot Password
       'forgot_password_title': 'Forget Password',
@@ -96,11 +99,14 @@ class AppLocalizations {
           'This productive tool is designed to help you better manage your task project-wise conveniently!',
       'lets_start': "Let's Start",
       'onboarding_first_title': 'Organize Your Tasks',
-      'onboarding_first_description': 'Easily create and organize all your tasks in one place.',
+      'onboarding_first_description':
+          'Easily create and organize all your tasks in one place.',
       'onboarding_second_title': 'Set Reminders & Deadlines',
-      'onboarding_second_description': 'Set deadlines and get tainely reminders to stay on track.',
+      'onboarding_second_description':
+          'Set deadlines and get tainely reminders to stay on track.',
       'onboarding_third_title': 'Track Your Progress',
-      'onboarding_third_description': 'Track your progress and complete tasks efficiently.',
+      'onboarding_third_description':
+          'Track your progress and complete tasks efficiently.',
 
       // Email Verification
       'verify_email': 'Verify your email',
@@ -153,7 +159,8 @@ class AppLocalizations {
       'task_incomplete': 'Task was Incomplete',
       'task_delete_confirm': 'Are you sure you want to delete this task?',
       'task_complete_confirm': 'Have you completed this task?',
-      'task_incomplete_confirm': 'Are you sure you want to mark this task as incomplete?',
+      'task_incomplete_confirm':
+          'Are you sure you want to mark this task as incomplete?',
       'today': 'Today',
       'overdue': 'Overdue',
       'finish': 'Finish',
@@ -166,10 +173,11 @@ class AppLocalizations {
       'deleting_task': 'Deleting Task...',
       'updating_task': 'Updating Task...',
       'creating_task': 'Creating Task...',
-      'date_passed':'Selected date & time are already passed',
+      'date_passed': 'Selected date & time are already passed',
       'reminder_passed': 'Reminder time passed',
       'reminder_out': 'Reminder time must be before task finish time',
-      'reminder_gap': 'Reminder time must be at least 10 minutes before finish time',
+      'reminder_gap':
+          'Reminder time must be at least 10 minutes before finish time',
 
       // Notification Reminders
       'notification_task_reminder': 'Task Reminder',
@@ -177,9 +185,11 @@ class AppLocalizations {
       'notification_task_due_now': 'Task Due Now',
       'notification_task_due_now_msg': 'Task "{taskTitle}" is now due!',
       'notification_task_ended': 'Task Timeframe Ended',
-      'notification_task_ended_msg': 'The scheduled timeframe for "{taskTitle}" has ended',
+      'notification_task_ended_msg':
+          'The scheduled timeframe for "{taskTitle}" has ended',
       'notification_overdue_title': 'Overdue Tasks',
-      'notification_overdue_msg': 'You have {count} overdue {task}. Complete them to stay on track!',
+      'notification_overdue_msg':
+          'You have {count} overdue {task}. Complete them to stay on track!',
 
       // Leaderboard
       'leaderboard': 'Leaderboard',
@@ -198,24 +208,34 @@ class AppLocalizations {
       'reminders_on_desc': 'Get reminded when tasks are due',
       'reminders_off_desc': 'No task reminder notifications',
       'notification_access': 'Notification Access',
-      'notification_access_enabled': 'Notifications are allowed for this device',
-      'notification_access_disabled': 'Notifications are blocked. Open system settings to enable them',
+      'notification_access_enabled':
+          'Notifications are allowed for this device',
+      'notification_access_disabled':
+          'Notifications are blocked. Open system settings to enable them',
       'notification_permission_title': 'Allow Notifications',
-      'notification_permission_message': 'Task reminders need notification access. You can still save the task, but reminders will not appear until notifications are enabled.',
+      'notification_permission_message':
+          'Task reminders need notification access. You can still save the task, but reminders will not appear until notifications are enabled.',
       'battery_optimization_warning_title': 'Battery Optimization Active',
-      'battery_optimization_warning_message': 'Battery optimization may delay task reminders on some Android devices. You can still save the task now and whitelist the app for more reliable alerts.',
+      'battery_optimization_warning_message':
+          'Battery optimization may delay task reminders on some Android devices. You can still save the task now and whitelist the app for more reliable alerts.',
       'battery_optimization': 'Battery Optimization',
-      'battery_optimization_enabled': 'Battery optimization is active and may delay reminders',
-      'battery_optimization_disabled': 'Battery optimization is disabled for this app',
-      'battery_optimization_turn_off': 'Turn off battery optimization for reliable alerts',
-      'battery_optimization_turn_on': 'Turn battery optimization back on in system settings',
-      'battery_optimization_unavailable': 'Battery optimization controls are only available on Android',
+      'battery_optimization_enabled':
+          'Battery optimization is active and may delay reminders',
+      'battery_optimization_disabled':
+          'Battery optimization is disabled for this app',
+      'battery_optimization_turn_off':
+          'Turn off battery optimization for reliable alerts',
+      'battery_optimization_turn_on':
+          'Turn battery optimization back on in system settings',
+      'battery_optimization_unavailable':
+          'Battery optimization controls are only available on Android',
       'open_settings': 'Open Settings',
       'later': 'Later',
       'profile': 'Profile',
       'data_management': 'Data Management',
       'delete_all_tasks': 'Delete All Tasks',
-      'delete_all_tasks_confirm': 'Are you sure you want to delete all tasks? This action cannot be undone.',
+      'delete_all_tasks_confirm':
+          'Are you sure you want to delete all tasks? This action cannot be undone.',
       'deleting_all_tasks': 'Deleting all tasks...',
       'all_tasks_deleted': 'All tasks deleted successfully',
 
@@ -246,7 +266,8 @@ class AppLocalizations {
       'invalid-credential': 'Invalid credentials provided',
       'network-request-failed': 'Network error. Please check your connection',
       'authentication-error': 'Authentication error occurred',
-      'cloud_firestore/unavailable': 'The service is currently unavailable. This is a most likely a transient condition and may be corrected by retrying with a backoff.',
+      'cloud_firestore/unavailable':
+          'The service is currently unavailable. This is a most likely a transient condition and may be corrected by retrying with a backoff.',
 
       // Throws Exceptions
       'login_failed_no_user': 'Login failed: No user returned',
@@ -343,15 +364,39 @@ class AppLocalizations {
       "battery_optimization_activated": "Battery optimization is active",
       "battery_optimization_deactivated": "Battery optimization is deactive",
       "task_reminders_dialog_title_enable": "Enable Task Reminders?",
-      "task_reminders_dialog_message_enable": "Would you like to enable task reminders?",
+      "task_reminders_dialog_message_enable":
+          "Would you like to enable task reminders?",
       "task_reminders_dialog_title_disable": "Disable Task Reminders?",
-      "task_reminders_dialog_message_disable": "No task reminder notifications will be sent. Would you like to disable task reminders?",
-      "battery_optimization_dialog_title_enable": "Enable Battery Optimization?",
-      "battery_optimization_dialog_message_enable": "Battery optimization will be active. This may delay or block task reminders on some Android devices. Enable anyway?",
-      "battery_optimization_dialog_title_disable": "Disable Battery Optimization?",
-      "battery_optimization_dialog_message_disable": "Disable battery optimization to receive task reminders on time without delay. Proceed to system settings?",
+      "task_reminders_dialog_message_disable":
+          "No task reminder notifications will be sent. Would you like to disable task reminders?",
+      "battery_optimization_dialog_title_enable":
+          "Enable Battery Optimization?",
+      "battery_optimization_dialog_message_enable":
+          "Battery optimization will be active. This may delay or block task reminders on some Android devices. Enable anyway?",
+      "battery_optimization_dialog_title_disable":
+          "Disable Battery Optimization?",
+      "battery_optimization_dialog_message_disable":
+          "Disable battery optimization to receive task reminders on time without delay. Proceed to system settings?",
       "notification_access_activated": "Notification access is active",
-      "notification_access_deactivated": "Notification access is deactive"
+      "notification_access_deactivated": "Notification access is deactive",
+      "filter": "Filter",
+      "filters": "Filters",
+      "all": "All",
+      "clear_all": "Clear All",
+      "reset_filters": "Reset Filters",
+      "no_matching_tasks": "No matching tasks found",
+      "no_matching_tasks_desc":
+          "Try clearing or modifying your filter criteria to see your tasks.",
+      "created_date": "Created Date",
+      "finished_date": "Finished Date",
+      "this_week": "This Week",
+      "custom_range": "Custom Range",
+      "time_status": "Time Status",
+      "sort_by": "Sort By",
+      "sort_due_date": "Due Date",
+      "sort_created_date": "Created Date",
+      "sort_priority": "Priority",
+      "apply": "Apply",
     },
 
     'hi': {
@@ -414,12 +459,15 @@ class AppLocalizations {
       // Login Screen
       'login_title': 'लॉगिन',
       'login_subtitle': 'साइन इन करके, आप हमारी शर्तों से सहमत हैं',
-      'terms_privacy': 'नियम और गोपनीयता नीति।',
+      'terms_service': 'सेवा की शर्तें',
+      'privacy_policy': 'गोपनीयता नीति',
 
       // Signup Screen
       'signup_title': 'स्वागत है',
       'signup_subtitle': 'साइन अप करके, आप हमारी शर्तों से सहमत हैं',
       'create_account': 'खाता बनाएं',
+      'confirm_password': 'पासवर्ड की पुष्टि करें',
+      'passwords_dont_match': 'पासवर्ड मेल नहीं खाते',
 
       // Forgot Password
       'forgot_password_title': 'पासवर्ड भूल गए',
@@ -435,11 +483,14 @@ class AppLocalizations {
           'यह उत्पादक उपकरण आपको अपने कार्यों को बेहतर तरीके से प्रबंधित करने में मदद करने के लिए डिज़ाइन किया गया है!',
       'lets_start': 'शुरू करें',
       'onboarding_first_title': 'अपने कार्यों को व्यवस्थित करें',
-      'onboarding_first_description': 'अपने सभी कार्यों को एक ही स्थान पर आसानी से बनाएं और व्यवस्थित करें।',
+      'onboarding_first_description':
+          'अपने सभी कार्यों को एक ही स्थान पर आसानी से बनाएं और व्यवस्थित करें।',
       'onboarding_second_title': 'रिमाइंडर और समयसीमा निर्धारित करें',
-      'onboarding_second_description': 'समय सीमा निर्धारित करें और नियमित अनुस्मारक प्राप्त करें ताकि आप अपने लक्ष्य पर कायम रह सकें।',
+      'onboarding_second_description':
+          'समय सीमा निर्धारित करें और नियमित अनुस्मारक प्राप्त करें ताकि आप अपने लक्ष्य पर कायम रह सकें।',
       'onboarding_third_title': 'अपनी प्रगति को ट्रैक करें',
-      'onboarding_third_description': 'अपनी प्रगति पर नज़र रखें और कार्यों को कुशलतापूर्वक पूरा करें।',
+      'onboarding_third_description':
+          'अपनी प्रगति पर नज़र रखें और कार्यों को कुशलतापूर्वक पूरा करें।',
 
       // Email Verification
       'verify_email': 'अपना ईमेल सत्यापित करें',
@@ -465,7 +516,8 @@ class AppLocalizations {
       'user_not_found': 'उपयोगकर्ता नहीं मिला',
       'email_already_exists': 'ईमेल पहले से उपयोग में है',
       'weak_password': 'पासवर्ड बहुत कमजोर है',
-      'user_profile_error': 'उपयोगकर्ता प्रोफ़ाइल सहेजी नहीं जा सकी। कृपया पुनः लॉगिन करें!',
+      'user_profile_error':
+          'उपयोगकर्ता प्रोफ़ाइल सहेजी नहीं जा सकी। कृपया पुनः लॉगिन करें!',
 
       // Home & Tasks
       'add_task': 'कार्य जोड़ें',
@@ -490,7 +542,8 @@ class AppLocalizations {
       'task_incomplete': 'कार्य अधूरा था',
       'task_delete_confirm': 'क्या आप वाकई इस कार्य को हटाना चाहते हैं?',
       'task_complete_confirm': 'क्या आपने यह कार्य पूरा कर लिया है?',
-      'task_incomplete_confirm': 'क्या आप वाकई इस कार्य को अपूर्ण के रूप में चिह्नित करना चाहते हैं?',
+      'task_incomplete_confirm':
+          'क्या आप वाकई इस कार्य को अपूर्ण के रूप में चिह्नित करना चाहते हैं?',
       'today': 'आज',
       'overdue': 'बाकी',
       'finish': 'समाप्त',
@@ -506,14 +559,18 @@ class AppLocalizations {
       'date_passed': 'चयनित तिथि और समय पहले ही बीत चुका है',
       'reminder_passed': 'अनुस्मारक का समय बीत गया',
       'reminder_out': 'अनुस्मारक का समय कार्य समाप्ति से पहले होना चाहिए',
-      'reminder_gap': 'अनुस्मारक का समय कार्य समाप्ति से कम से कम 10 मिनट पहले होना चाहिए',
-      'notification_task_due_in_time': 'कार्य "{taskTitle}" {timeLeft} में देय है!',
+      'reminder_gap':
+          'अनुस्मारक का समय कार्य समाप्ति से कम से कम 10 मिनट पहले होना चाहिए',
+      'notification_task_due_in_time':
+          'कार्य "{taskTitle}" {timeLeft} में देय है!',
       'notification_task_due_now': 'कार्य अभी देय है',
       'notification_task_due_now_msg': 'कार्य "{taskTitle}" अभी देय है!',
       'notification_task_ended': 'कार्य की समय सीमा समाप्त',
-      'notification_task_ended_msg': '"{taskTitle}" के लिए निर्धारित समय सीमा समाप्त हो गई है',
+      'notification_task_ended_msg':
+          '"{taskTitle}" के लिए निर्धारित समय सीमा समाप्त हो गई है',
       'notification_overdue_title': 'विलंबित कार्य',
-      'notification_overdue_msg': 'आपके पास {count} विलंबित कार्य हैं। उन्हें पूरा करें!',
+      'notification_overdue_msg':
+          'आपके पास {count} विलंबित कार्य हैं। उन्हें पूरा करें!',
       'finish_time': 'कार्य समय की समाप्ति',
       'reminder_time': 'कार्य अनुस्मारक समय',
 
@@ -535,23 +592,31 @@ class AppLocalizations {
       'reminders_off_desc': 'कोई कार्य अनुस्मारक सूचना नहीं',
       'notification_access': 'सूचना पहुंच',
       'notification_access_enabled': 'इस डिवाइस पर सूचनाएं अनुमत हैं',
-      'notification_access_disabled': 'सूचनाएं अवरुद्ध हैं। उन्हें सक्षम करने के लिए सिस्टम सेटिंग्स खोलें',
+      'notification_access_disabled':
+          'सूचनाएं अवरुद्ध हैं। उन्हें सक्षम करने के लिए सिस्टम सेटिंग्स खोलें',
       'notification_permission_title': 'सूचनाओं की अनुमति दें',
-      'notification_permission_message': 'कार्य अनुस्मारकों के लिए सूचना पहुंच आवश्यक है। आप अभी भी कार्य सहेज सकते हैं, लेकिन सूचनाएं सक्षम होने तक अनुस्मारक नहीं दिखेंगे।',
+      'notification_permission_message':
+          'कार्य अनुस्मारकों के लिए सूचना पहुंच आवश्यक है। आप अभी भी कार्य सहेज सकते हैं, लेकिन सूचनाएं सक्षम होने तक अनुस्मारक नहीं दिखेंगे।',
       'battery_optimization_warning_title': 'बैटरी अनुकूलन चालू है',
-      'battery_optimization_warning_message': 'कुछ Android डिवाइसों पर बैटरी अनुकूलन कार्य अनुस्मारकों में देरी कर सकता है। आप अभी कार्य सहेज सकते हैं और अधिक विश्वसनीय अलर्ट के लिए ऐप को व्हाइटलिस्ट कर सकते हैं।',
+      'battery_optimization_warning_message':
+          'कुछ Android डिवाइसों पर बैटरी अनुकूलन कार्य अनुस्मारकों में देरी कर सकता है। आप अभी कार्य सहेज सकते हैं और अधिक विश्वसनीय अलर्ट के लिए ऐप को व्हाइटलिस्ट कर सकते हैं।',
       'battery_optimization': 'बैटरी अनुकूलन',
-      'battery_optimization_enabled': 'बैटरी अनुकूलन चालू है और अनुस्मारक में देरी हो सकती है',
+      'battery_optimization_enabled':
+          'बैटरी अनुकूलन चालू है और अनुस्मारक में देरी हो सकती है',
       'battery_optimization_disabled': 'इस ऐप के लिए बैटरी अनुकूलन बंद है',
-      'battery_optimization_turn_off': 'विश्वसनीय अलर्ट के लिए बैटरी अनुकूलन बंद करें',
-      'battery_optimization_turn_on': 'सिस्टम सेटिंग्स में बैटरी अनुकूलन फिर से चालू करें',
-      'battery_optimization_unavailable': 'बैटरी अनुकूलन नियंत्रण केवल Android पर उपलब्ध हैं',
+      'battery_optimization_turn_off':
+          'विश्वसनीय अलर्ट के लिए बैटरी अनुकूलन बंद करें',
+      'battery_optimization_turn_on':
+          'सिस्टम सेटिंग्स में बैटरी अनुकूलन फिर से चालू करें',
+      'battery_optimization_unavailable':
+          'बैटरी अनुकूलन नियंत्रण केवल Android पर उपलब्ध हैं',
       'open_settings': 'सेटिंग्स खोलें',
       'later': 'बाद में',
       'profile': 'प्रोफ़ाइल',
       'data_management': 'डेटा प्रबंधन',
       'delete_all_tasks': 'सभी कार्य हटाएं',
-      'delete_all_tasks_confirm': 'क्या आप वाकई सभी कार्य हटाना चाहते हैं? यह क्रिया वापस नहीं ली जा सकती।',
+      'delete_all_tasks_confirm':
+          'क्या आप वाकई सभी कार्य हटाना चाहते हैं? यह क्रिया वापस नहीं ली जा सकती।',
       'deleting_all_tasks': 'सभी कार्य हटाए जा रहे हैं...',
       'all_tasks_deleted': 'सभी कार्य सफलतापूर्वक हटा दिए गए',
       'start_rank': 'रैंक प्रारंभ करें',
@@ -585,7 +650,8 @@ class AppLocalizations {
       'network-request-failed':
           'नेटवर्क में गड़बड़ी। कृपया अपना कनेक्शन जांचें।',
       'authentication-error': 'प्रमाणीकरण त्रुटि हुई',
-      'cloud_firestore/unavailable': 'यह सेवा फिलहाल अनुपलब्ध है। यह संभवतः एक अस्थायी समस्या है और बैकऑफ़ के साथ पुनः प्रयास करने पर ठीक हो सकती है।',
+      'cloud_firestore/unavailable':
+          'यह सेवा फिलहाल अनुपलब्ध है। यह संभवतः एक अस्थायी समस्या है और बैकऑफ़ के साथ पुनः प्रयास करने पर ठीक हो सकती है।',
 
       // Throws Exceptions
       'login_failed_no_user': 'लॉगिन विफल: कोई उपयोगकर्ता नहीं मिला',
@@ -681,15 +747,37 @@ class AppLocalizations {
       "battery_optimization_activated": "बैटरी अनुकूलन सक्रिय है",
       "battery_optimization_deactivated": "बैटरी अनुकूलन निष्क्रिय है",
       "task_reminders_dialog_title_enable": "कार्य अनुस्मारक सक्षम करें?",
-      "task_reminders_dialog_message_enable": "क्या आप कार्य अनुस्मारक सक्षम करना चाहते हैं?",
+      "task_reminders_dialog_message_enable":
+          "क्या आप कार्य अनुस्मारक सक्षम करना चाहते हैं?",
       "task_reminders_dialog_title_disable": "कार्य अनुस्मारक अक्षम करें?",
-      "task_reminders_dialog_message_disable": "कोई कार्य अनुस्मारक सूचना नहीं भेजी जाएगी। क्या आप कार्य अनुस्मारक अक्षम करना चाहते हैं?",
+      "task_reminders_dialog_message_disable":
+          "कोई कार्य अनुस्मारक सूचना नहीं भेजी जाएगी। क्या आप कार्य अनुस्मारक अक्षम करना चाहते हैं?",
       "battery_optimization_dialog_title_enable": "बैटरी अनुकूलन सक्षम करें?",
-      "battery_optimization_dialog_message_enable": "बैटरी अनुकूलन सक्रिय हो जाएगा। यह कुछ Android उपकरणों पर कार्य अनुस्मारक में देरी या ब्लॉक कर सकता है। फिर भी सक्षम करें?",
+      "battery_optimization_dialog_message_enable":
+          "बैटरी अनुकूलन सक्रिय हो जाएगा। यह कुछ Android उपकरणों पर कार्य अनुस्मारक में देरी या ब्लॉक कर सकता है। फिर भी सक्षम करें?",
       "battery_optimization_dialog_title_disable": "बैटरी अनुकूलन अक्षम करें?",
-      "battery_optimization_dialog_message_disable": "बिना किसी देरी के समय पर कार्य अनुस्मारक प्राप्त करने के लिए बैटरी अनुकूलन अक्षम करें। सिस्टम सेटिंग्स पर जाएं?",
+      "battery_optimization_dialog_message_disable":
+          "बिना किसी देरी के समय पर कार्य अनुस्मारक प्राप्त करने के लिए बैटरी अनुकूलन अक्षम करें। सिस्टम सेटिंग्स पर जाएं?",
       "notification_access_activated": "सूचना पहुंच सक्रिय है",
-      "notification_access_deactivated": "सूचना पहुंच निष्क्रिय है"
+      "notification_access_deactivated": "सूचना पहुंच निष्क्रिय है",
+      "filter": "फ़िल्टर",
+      "filters": "फ़िल्टर्स",
+      "all": "सभी",
+      "clear_all": "सभी हटाएं",
+      "reset_filters": "फ़िल्टर रीसेट करें",
+      "no_matching_tasks": "कोई मेल खाते कार्य नहीं मिले",
+      "no_matching_tasks_desc":
+          "अपने कार्य देखने के लिए फ़िल्टर मानदंड बदलें या हटाएं।",
+      "created_date": "बनाने की तिथि",
+      "finished_date": "पूर्ण होने की तिथि",
+      "this_week": "इस सप्ताह",
+      "custom_range": "कस्टम अवधि",
+      "time_status": "समय स्थिति",
+      "sort_by": "क्रमबद्ध करें",
+      "sort_due_date": "अंतिम तिथि",
+      "sort_created_date": "बनाने की तिथि",
+      "sort_priority": "प्राथमिकता",
+      "apply": "लागू करें",
     },
   };
 
@@ -718,7 +806,10 @@ class AppLocalizations {
   String get passwordOneUppercase => translate('password_one_uppercase');
   String get loginTitle => translate('login_title');
   String get loginSubtitle => translate('login_subtitle');
-  String get termsPrivacy => translate('terms_privacy');
+  String get termsService => translate('terms_service');
+  String get privacyPolicy => translate('privacy_policy');
+  String get confirmPassword => translate('confirm_password');
+  String get passwordsDontMatch => translate('passwords_dont_match');
   String get signupTitle => translate('signup_title');
   String get signupSubtitle => translate('signup_subtitle');
   String get forgotPasswordTitle => translate('forgot_password_title');

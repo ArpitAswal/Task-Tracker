@@ -19,6 +19,7 @@
 | **"flutter analyze / build_runner failed with red errors."** | `/build-fix` | Surgically resolves compiler/codegen errors |
 | **"I want to verify all tests and analysis pass before committing."** | `/verify` | Automated quality & regression gate |
 | **"I need to update context.md, README.md, or CHANGELOG.md."** | `/document` | Auto-generates clean project documentation |
+| **"I want to verify a feature flow end-to-end without creating test files."** | `/flow-verification` | End-to-end runtime/code flow tracer |
 
 ---
 
@@ -326,6 +327,24 @@ Think of `/document` as your **Project Biographer**. It inspects the codebase, `
 
 ---
 
+## 12. 🔄 `/flow-verification` — The Flow Verification Specialist
+
+### In Simple Words
+Think of `/flow-verification` as your **QA Inspector walking through real user journeys**. Instead of writing temporary test files in `test/` or changing any production code, it auto-discovers feature files in `lib/`, checks if a live emulator/device or logs are available to record actual behavior, or falls back to a rigorous line-by-line simulated code trace (testing 1 valid success path and 1 invalid failure/edge-case path). It records all observations, state transitions, and `file:line` bugs into a clean consolidated report at `app-test-flow.md`.
+
+### When to Use in Daily Production
+- After completing or modifying a feature flow (e.g., Authentication, Task Creation/Filtering, Profile Setup, Notifications & Settings) to verify it end-to-end.
+- When verifying bug fixes across UI, Provider, Repository, and Service layers without cluttering the repository with test files.
+- When documenting verified feature flows for team reviews and release readiness.
+
+### Technical Example
+```
+/flow-verification Verify the Authentication Flow
+```
+> **Result:** Discovers `login_screen.dart`, `signup_screen.dart`, `auth_provider.dart`, `auth_repository.dart`, and `app_routes.dart`. Performs simulated traces on valid and invalid credentials, checks error mapping and loading states, and appends a detailed section `## Authentication Flow` in `app-test-flow.md` with findings and zero test files created.
+
+---
+
 ## 💡 Typical Daily Workflow
 
 ```
@@ -358,7 +377,8 @@ Think of `/document` as your **Project Biographer**. It inspects the codebase, `
 │   ├── security.md                   → /security
 │   ├── build-fix.md                  → /build-fix
 │   ├── verify.md                     → /verify
-│   └── document.md                   → /document
+│   ├── document.md                   → /document
+│   └── flow-verification.md          → /flow-verification
 
 📁 .codex/agents/                     ← 1:1 mirrored Codex agent TOMLs
 
@@ -394,6 +414,7 @@ Think of `/document` as your **Project Biographer**. It inspects the codebase, `
 │   ├── adaptive-flutter-screen/SKILL.md       → 4-step responsive pipeline
 │   ├── hive-database/SKILL.md                 → Hive model (typeId 0–3+) → codegen → StorageService
 │   ├── local-notifications/SKILL.md           → flutter_local_notifications + timezone + exact alarms
+│   ├── flow-verification/SKILL.md             → End-to-end runtime & simulated flow tracer
 │   └── context-and-decisions/SKILL.md         → Quality-gated docs updater
 
 📄 AGENTS.md                ← Master project identity (always loaded)

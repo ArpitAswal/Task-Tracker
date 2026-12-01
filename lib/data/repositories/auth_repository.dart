@@ -48,7 +48,7 @@ class AuthRepository {
       // Sign in with Firebase Auth
       final userCredential = await _firebaseAuth.signInWithEmailAndPassword(
         email: email.trim(),
-        password: password.trim(),
+        password: password,
       );
 
       if (userCredential.user == null) {
@@ -72,7 +72,7 @@ class AuthRepository {
       // Handle remember me
       if (rememberMe) {
         await _storageService.saveBool(StorageKeys.rememberMe, true);
-        await _storageService.saveSecure(StorageKeys.savedEmail, email);
+        await _storageService.saveSecure(StorageKeys.savedEmail, email.trim());
         await _storageService.saveSecure(StorageKeys.savedPassword, password);
       } else {
         await _storageService.saveBool(StorageKeys.rememberMe, false);
@@ -90,10 +90,10 @@ class AuthRepository {
       // Get user data from Firestore
       return await getUserData(userCredential.user!.uid);
     } on FirebaseAuthException catch (e) {
-      print("firebase exception -> $e and code: ${e.code}");
+      debugPrint("firebase exception -> $e and code: ${e.code}");
       throw e.code;
     } catch (e) {
-      print("catch exception -> ${e.toString()}");
+      debugPrint("catch exception -> ${e.toString()}");
       rethrow;
     }
   }
@@ -103,23 +103,24 @@ class AuthRepository {
     required String email,
     required String password,
   }) async {
+    final trimmedEmail = email.trim();
+    // Create user with Firebase Auth
+    final userCredential = await _firebaseAuth.createUserWithEmailAndPassword(
+      email: trimmedEmail,
+      password: password,
+    );
+
+    if (userCredential.user == null) {
+      throw 'registration_failed_no_user';
+    }
+
     try {
-      // Create user with Firebase Auth
-      final userCredential = await _firebaseAuth.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-
-      if (userCredential.user == null) {
-        throw 'registration_failed_no_user';
-      }
-
       await _storageService.openUserBoxes(userCredential.user?.uid ?? "");
 
       // Create user model
       final userModel = UserModel(
         uid: userCredential.user!.uid,
-        email: email,
+        email: trimmedEmail,
         createdAt: DateTime.now(),
         lastLoginAt: DateTime.now(),
         updatedAt: DateTime.now(),
@@ -144,9 +145,18 @@ class AuthRepository {
 
       return userModel;
     } on FirebaseAuthException catch (e) {
+      try {
+        await userCredential.user?.delete();
+      } catch (_) {}
       throw e.code;
     } catch (e) {
-      throw 'unexpected_error';
+      try {
+        await userCredential.user?.delete();
+      } catch (_) {}
+      if (e is FirebaseException) {
+        throw e.code;
+      }
+      rethrow;
     }
   }
 
@@ -212,7 +222,7 @@ class AuthRepository {
           .update(data);
     } catch (e) {
       debugPrint('updateDocField failed: $e');
-      if(e.toString().contains('Some requested document was not found')){
+      if (e.toString().contains('Some requested document was not found')) {
         // Save user data to Firestore
         await _firestore
             .collection(FirebaseCollections.users)
@@ -237,7 +247,7 @@ class AuthRepository {
             value ??
             FieldValue.serverTimestamp(), // it tells Firebase's servers to use their own internal clock to record the exact time the update happened.
       });
-    }  on FirebaseAuthException catch (e) {
+    } on FirebaseAuthException catch (e) {
       throw e.code;
     } catch (e) {
       // Silent fail - not critical
@@ -272,6 +282,40 @@ class AuthRepository {
     return _storageService.readBool(StorageKeys.isLoggedIn) ?? false;
   }
 
+  /// Get a paginated list of users ordered by completedTasksCount (descending)
+  /// with documentId as deterministic secondary key for ties.
+  Future<LeaderboardPage> getLeaderboardPage({
+    DocumentSnapshot<Map<String, dynamic>>? startAfter,
+    int limit = 20,
+  }) async {
+    try {
+      Query<Map<String, dynamic>> query = _firestore
+          .collection(FirebaseCollections.users)
+          .orderBy('completedTasksCount', descending: true)
+          .orderBy(FieldPath.documentId, descending: false);
+
+      if (startAfter != null) {
+        query = query.startAfterDocument(startAfter);
+      }
+
+      final snapshot = await query.limit(limit).get();
+      final users = snapshot.docs
+          .map((doc) => UserModel.fromFirestore(doc))
+          .toList();
+      final lastDoc = snapshot.docs.isNotEmpty ? snapshot.docs.last : null;
+      final hasMore = snapshot.docs.length == limit;
+
+      return LeaderboardPage(
+        users: users,
+        lastDocument: lastDoc,
+        hasMore: hasMore,
+      );
+    } catch (e) {
+      debugPrint('Error getting leaderboard page: $e');
+      rethrow;
+    }
+  }
+
   /// Get a stream of all users ordered by completedTasksCount (descending)
   Stream<List<UserModel>> getAllUsersStream() {
     return _firestore
@@ -279,7 +323,22 @@ class AuthRepository {
         .orderBy('completedTasksCount', descending: true)
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs.map((doc) => UserModel.fromFirestore(doc)).toList();
-    });
+          return snapshot.docs
+              .map((doc) => UserModel.fromFirestore(doc))
+              .toList();
+        });
   }
+}
+
+/// Paginated leaderboard result
+class LeaderboardPage {
+  final List<UserModel> users;
+  final DocumentSnapshot<Map<String, dynamic>>? lastDocument;
+  final bool hasMore;
+
+  const LeaderboardPage({
+    required this.users,
+    this.lastDocument,
+    required this.hasMore,
+  });
 }

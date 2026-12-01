@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,9 +21,9 @@ class AuthProvider with ChangeNotifier {
     AuthRepository? authRepository,
     StorageService? storageService,
     FirebaseAuth? firebaseAuth,
-  })  : _authRepository = authRepository ?? AuthRepository(),
-        _storageService = storageService ?? StorageService(),
-        _firebaseAuth = firebaseAuth;
+  }) : _authRepository = authRepository ?? AuthRepository(),
+       _storageService = storageService ?? StorageService(),
+       _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance;
 
   // State variables
   UserModel? _userData;
@@ -30,7 +32,7 @@ class AuthProvider with ChangeNotifier {
   bool _isRememberMe = false;
   bool _isEmailVerify = false;
   bool _isLoggedIn = false;
-  FirebaseAuth? _firebaseAuth;
+  final FirebaseAuth? _firebaseAuth;
   Locale? _lan;
 
   // Getters
@@ -48,7 +50,6 @@ class AuthProvider with ChangeNotifier {
     _setLoading(true);
 
     try {
-      _firebaseAuth ??= FirebaseAuth.instance;
       // Check if user is logged in
       _isLoggedIn = await _authRepository.isLoggedIn();
       _lan = await getLanguage();
@@ -58,15 +59,22 @@ class AuthProvider with ChangeNotifier {
       _isRememberMe =
           credentials['email'] != null && credentials['password'] != null;
 
-      getEmailVerify();
-
       if (_isLoggedIn) {
         final user = _authRepository.currentUser;
         if (user != null) {
+          try {
+            await user.reload();
+          } catch (_) {}
+          _isEmailVerify = user.emailVerified;
           await _storageService.openUserBoxes(user.uid);
           _userData = await _authRepository.getUserData(user.uid);
           await checkStreakDecay();
+        } else {
+          _isLoggedIn = false;
+          _isEmailVerify = false;
         }
+      } else {
+        _isEmailVerify = false;
       }
     } catch (e) {
       _setError(e.toString());
@@ -114,56 +122,132 @@ class AuthProvider with ChangeNotifier {
   // LEADERBOARD METHODS
   // ============================================================================
 
-  int _leaderboardItemsToShow = 10;
+  static const int _maxCachedImages = 50;
+  final LinkedHashMap<String, MapEntry<String, Uint8List>> _decodedPhotoCache =
+      LinkedHashMap();
+
   List<UserModel> _leaderboardUsers = [];
   StreamSubscription? _leaderboardSub;
-
-  // Cache of decoded images
-  // Key is uid, value is a map entry of the photoUrl (to check if changed) and the decoded bytes.
-  final Map<String, MapEntry<String, Uint8List>> _decodedPhotoCache = {};
-
+  DocumentSnapshot<Map<String, dynamic>>? _lastLeaderboardDoc;
+  bool _hasMoreLeaderboard = true;
   bool _isLeaderboardLoading = true;
+  bool _isLoadingMoreLeaderboard = false;
+  String? _leaderboardError;
+  int _leaderboardSessionId = 0;
 
-  int get leaderboardItemsToShow => _leaderboardItemsToShow;
+  bool _disposed = false;
+
+  int get leaderboardItemsToShow => _leaderboardUsers.length;
   List<UserModel> get leaderboardUsers => _leaderboardUsers;
   bool get isLeaderboardLoading => _isLeaderboardLoading;
+  bool get isLoadingMoreLeaderboard => _isLoadingMoreLeaderboard;
+  bool get hasMoreLeaderboard => _hasMoreLeaderboard;
+  String? get leaderboardError => _leaderboardError;
 
-  void initLeaderboardStream() {
-    _leaderboardItemsToShow = 10;
-    _isLeaderboardLoading = true;
-    notifyListeners();
-
-    _leaderboardSub?.cancel();
-    _leaderboardSub = _authRepository.getAllUsersStream().listen(
-      (users) {
-        _leaderboardUsers = users;
-        _isLeaderboardLoading = false;
-        notifyListeners();
-      },
-      onError: (e) {
-        _isLeaderboardLoading = false;
-        notifyListeners();
-      },
-    );
+  @override
+  void notifyListeners() {
+    if (!_disposed) {
+      super.notifyListeners();
+    }
   }
 
-  void loadMoreLeaderboardUsers() {
-    _leaderboardItemsToShow += 10;
+  Future<void> initLeaderboardStream() async {
+    await initLeaderboard();
+  }
+
+  Future<void> initLeaderboard() async {
+    _leaderboardSub?.cancel();
+    _leaderboardSub = null;
+
+    final sessionId = ++_leaderboardSessionId;
+    _isLeaderboardLoading = true;
+    _isLoadingMoreLeaderboard = false;
+    _leaderboardError = null;
+    _lastLeaderboardDoc = null;
+    _hasMoreLeaderboard = true;
+    _leaderboardUsers = [];
     notifyListeners();
+
+    try {
+      final page = await _authRepository.getLeaderboardPage(
+        startAfter: null,
+        limit: 20,
+      );
+      if (_leaderboardSessionId != sessionId) return;
+
+      _leaderboardUsers = page.users;
+      _lastLeaderboardDoc = page.lastDocument;
+      _hasMoreLeaderboard = page.hasMore;
+    } catch (e) {
+      if (_leaderboardSessionId != sessionId) return;
+      _leaderboardError = e.toString();
+      debugPrint("Error initializing leaderboard: $e");
+    } finally {
+      if (_leaderboardSessionId == sessionId) {
+        _isLeaderboardLoading = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> loadMoreLeaderboardUsers() async {
+    if (_isLeaderboardLoading ||
+        _isLoadingMoreLeaderboard ||
+        !_hasMoreLeaderboard) {
+      return;
+    }
+
+    final sessionId = _leaderboardSessionId;
+    _isLoadingMoreLeaderboard = true;
+    _leaderboardError = null;
+    notifyListeners();
+
+    try {
+      final page = await _authRepository.getLeaderboardPage(
+        startAfter: _lastLeaderboardDoc,
+        limit: 20,
+      );
+      if (_leaderboardSessionId != sessionId) return;
+
+      _leaderboardUsers = [..._leaderboardUsers, ...page.users];
+      _lastLeaderboardDoc = page.lastDocument;
+      _hasMoreLeaderboard = page.hasMore;
+    } catch (e) {
+      if (_leaderboardSessionId != sessionId) return;
+      _leaderboardError = e.toString();
+      debugPrint("Error loading more leaderboard users: $e");
+    } finally {
+      if (_leaderboardSessionId == sessionId) {
+        _isLoadingMoreLeaderboard = false;
+        notifyListeners();
+      }
+    }
   }
 
   Uint8List? getDecodedPhoto(UserModel user) {
     if (user.photoUrl == null || user.photoUrl!.isEmpty) return null;
 
-    // If the cache contains the uid and the photo base64 string matches the cached one, return it.
-    if (_decodedPhotoCache.containsKey(user.uid) &&
-        _decodedPhotoCache[user.uid]?.key == user.photoUrl) {
-      return _decodedPhotoCache[user.uid]?.value;
+    // Check if the cache contains the uid
+    if (_decodedPhotoCache.containsKey(user.uid)) {
+      final cached = _decodedPhotoCache[user.uid]!;
+      if (cached.key == user.photoUrl) {
+        // Move to most recently used by re-inserting
+        _decodedPhotoCache.remove(user.uid);
+        _decodedPhotoCache[user.uid] = cached;
+        return cached.value;
+      } else {
+        // URL changed, evict
+        _decodedPhotoCache.remove(user.uid);
+      }
     }
 
     // Otherwise, decode the new photoUrl and update the cache.
     try {
       final bytes = base64Decode(user.photoUrl!);
+      if (_decodedPhotoCache.length >= _maxCachedImages) {
+        // Evict LRU item
+        _decodedPhotoCache.remove(_decodedPhotoCache.keys.first);
+      }
       _decodedPhotoCache[user.uid] = MapEntry(user.photoUrl!, bytes);
       return bytes;
     } catch (e) {
@@ -174,7 +258,11 @@ class AuthProvider with ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _leaderboardSub?.cancel();
+    _leaderboardSub = null;
+    _decodedPhotoCache.clear();
+    _leaderboardUsers.clear();
     super.dispose();
   }
 
@@ -194,10 +282,11 @@ class AuthProvider with ChangeNotifier {
         password: password,
         rememberMe: rememberMe,
       );
-      _firebaseAuth?.currentUser?.reload();
+      await _firebaseAuth?.currentUser?.reload();
       if ((_firebaseAuth?.currentUser?.uid ?? '').isNotEmpty) {
+        _isLoggedIn = true;
         _isRememberMe = rememberMe;
-        getEmailVerify();
+        _isEmailVerify = _firebaseAuth?.currentUser?.emailVerified ?? false;
       } else {
         return false;
       }
@@ -228,6 +317,8 @@ class AuthProvider with ChangeNotifier {
         email: email,
         password: password,
       );
+      _isLoggedIn = true;
+      _isEmailVerify = false;
 
       return true;
     } catch (e) {
@@ -275,8 +366,16 @@ class AuthProvider with ChangeNotifier {
     try {
       _leaderboardSub?.cancel();
       _leaderboardSub = null;
+      _decodedPhotoCache.clear();
+      _leaderboardUsers.clear();
+      _lastLeaderboardDoc = null;
+      _hasMoreLeaderboard = true;
+      _isLeaderboardLoading = false;
+      _isLoadingMoreLeaderboard = false;
       await _authRepository.signOut();
       _userData = null;
+      _isLoggedIn = false;
+      _isEmailVerify = false;
       notifyListeners();
     } catch (e) {
       _setError(e.toString());
@@ -371,9 +470,13 @@ class AuthProvider with ChangeNotifier {
         lastActive.month,
         lastActive.day,
       );
-      
+
       final todayUtc = DateTime.utc(today.year, today.month, today.day);
-      final lastActiveUtc = DateTime.utc(lastDate.year, lastDate.month, lastDate.day);
+      final lastActiveUtc = DateTime.utc(
+        lastDate.year,
+        lastDate.month,
+        lastDate.day,
+      );
       final diff = todayUtc.difference(lastActiveUtc).inDays;
 
       if (diff == 0) {
@@ -481,17 +584,27 @@ class AuthProvider with ChangeNotifier {
   /// Checks if the user's streak has expired (more than 1 day of inactivity)
   /// and updates both Firestore and local state to 0 if so.
   Future<void> checkStreakDecay() async {
-    if (_userData == null || _userData!.lastActiveDate == null || _userData!.currentStreak == 0) {
+    if (_userData == null ||
+        _userData!.lastActiveDate == null ||
+        _userData!.currentStreak == 0) {
       return;
     }
 
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final lastActive = _userData!.lastActiveDate!;
-    final lastActiveDate = DateTime(lastActive.year, lastActive.month, lastActive.day);
+    final lastActiveDate = DateTime(
+      lastActive.year,
+      lastActive.month,
+      lastActive.day,
+    );
 
     final todayUtc = DateTime.utc(today.year, today.month, today.day);
-    final lastActiveUtc = DateTime.utc(lastActiveDate.year, lastActiveDate.month, lastActiveDate.day);
+    final lastActiveUtc = DateTime.utc(
+      lastActiveDate.year,
+      lastActiveDate.month,
+      lastActiveDate.day,
+    );
 
     final diff = todayUtc.difference(lastActiveUtc).inDays;
 
@@ -499,16 +612,14 @@ class AuthProvider with ChangeNotifier {
       try {
         await _authRepository.updateUserProfileData(
           uid: _userData!.uid,
-          data: {
-            'currentStreak': 0,
-          },
+          data: {'currentStreak': 0},
         );
 
-        _userData = _userData!.copyWith(
-          currentStreak: 0,
-        );
+        _userData = _userData!.copyWith(currentStreak: 0);
         notifyListeners();
-        debugPrint('Streak decayed to 0: lastActive = $lastActiveDate, today = $today');
+        debugPrint(
+          'Streak decayed to 0: lastActive = $lastActiveDate, today = $today',
+        );
       } catch (e) {
         debugPrint('Failed to decay streak: $e');
       }
@@ -528,16 +639,12 @@ class AuthProvider with ChangeNotifier {
   }
 
   void getEmailVerify() {
-    _isEmailVerify =
-        _storageService.readBool(StorageKeys.isVerifiedEmail) ??
-        _firebaseAuth?.currentUser?.emailVerified ??
-        false;
+    _isEmailVerify = _firebaseAuth?.currentUser?.emailVerified ?? false;
     notifyListeners();
   }
 
   Future<void> setEmailVerify(bool value) async {
     _isEmailVerify = value;
-    await _storageService.saveBool(StorageKeys.isVerifiedEmail, value);
     notifyListeners();
   }
 

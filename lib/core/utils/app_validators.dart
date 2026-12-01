@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:task_tracker/core/localization/app_localizations.dart';
 
@@ -6,9 +5,13 @@ import '../constants/app_constants.dart';
 
 class Validators {
   // Email Validator
-  static String? validateEmail(String? value, {String? errorMessage, BuildContext? context}) {
+  static String? validateEmail(
+    String? value, {
+    String? errorMessage,
+    BuildContext? context,
+  }) {
     if (value == null || value.trim().isEmpty) {
-      if(context != null){
+      if (context != null) {
         return AppLocalizations.of(context)!.emailRequired;
       }
       return errorMessage ?? 'Email is required';
@@ -26,7 +29,11 @@ class Validators {
   }
 
   // Password Validator
-  static String? validatePassword(String? value, {String? errorMessage, BuildContext? context}) {
+  static String? validatePassword(
+    String? value, {
+    String? errorMessage,
+    BuildContext? context,
+  }) {
     if (value == null || value.isEmpty) {
       if (context != null) {
         return AppLocalizations.of(context)!.passwordRequired;
@@ -64,8 +71,33 @@ class Validators {
     return null;
   }
 
+  // Confirm Password Validator
+  static String? validateConfirmPassword(
+    String? value,
+    String? originalPassword, {
+    BuildContext? context,
+  }) {
+    if (value == null || value.isEmpty) {
+      if (context != null) {
+        return AppLocalizations.of(context)!.passwordRequired;
+      }
+      return 'Password is required';
+    }
+    if (value != originalPassword) {
+      if (context != null) {
+        return AppLocalizations.of(context)!.passwordsDontMatch;
+      }
+      return 'Passwords do not match';
+    }
+    return null;
+  }
+
   // Required Field Validator
-  static String? validateRequired(String? value, {String? fieldName, BuildContext? context}) {
+  static String? validateRequired(
+    String? value, {
+    String? fieldName,
+    BuildContext? context,
+  }) {
     if (value == null || value.trim().isEmpty) {
       // return '${fieldName ?? 'This field'} is required';
       if (context != null) {
@@ -77,7 +109,11 @@ class Validators {
   }
 
   // Name Validator
-  static String? validateName(String? value, {String? fieldName, BuildContext? context}) {
+  static String? validateName(
+    String? value, {
+    String? fieldName,
+    BuildContext? context,
+  }) {
     if (value == null || value.trim().isEmpty) {
       if (context != null) {
         return AppLocalizations.of(context)!.translate('name_required');
@@ -140,7 +176,11 @@ class Validators {
   }
 
   // Date Validator
-  static String? validateDate(DateTime? date, {String? errorMessage, BuildContext? context }) {
+  static String? validateDate(
+    DateTime? date, {
+    String? errorMessage,
+    BuildContext? context,
+  }) {
     if (date == null) {
       if (context != null) {
         return AppLocalizations.of(context)!.translate('date_required');

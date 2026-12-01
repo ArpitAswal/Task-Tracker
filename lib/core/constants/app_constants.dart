@@ -25,7 +25,6 @@ class AppConstants {
   static const String notificationChannelDescription =
       'Notifications for task reminders';
 
-
   // Hive Box Names
   static const String userBox = 'user_box';
   static const String taskBox = 'user_tasks_box';
@@ -48,7 +47,6 @@ class AppConstants {
 class StorageKeys {
   // User Preferences
   static const String isLoggedIn = 'isLoggedIn';
-  static const String isVerifiedEmail = 'isVerifiedEmail';
   static const String userId = 'userId';
   static const String userEmail = 'userEmail';
   static const String rememberMe = 'rememberMe';
@@ -59,7 +57,8 @@ class StorageKeys {
   static const String themeMode = 'themeMode';
   static const String locale = 'locale';
   static const String notificationEnabled = 'notificationEnabled';
-  static const String lastOverdueNotificationDate = 'lastOverdueNotificationDate';
+  static const String lastOverdueNotificationDate =
+      'lastOverdueNotificationDate';
   static const String reminderFrequency = 'reminderFrequency';
   static const String onboardingCompleted = 'onboardingCompleted';
   static const String systemNotificationsEnabled = 'systemNotificationsEnabled';

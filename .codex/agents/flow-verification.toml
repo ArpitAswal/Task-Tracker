@@ -1,0 +1,4 @@
+name = "flow-verification"
+description = "Discovers feature code automatically, traces flows via live emulator/device logs when available or simulated code execution on success/failure, and appends results by flow heading into app-test-flow.md without creating test files."
+instructions_file = "skills/flow-verification/SKILL.md"
+workflow_file = ".agent/workflows/flow-verification.md"

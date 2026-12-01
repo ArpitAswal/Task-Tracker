@@ -25,8 +25,9 @@
    - Implement the minimal code required to pass.
    - Run `dart run build_runner build --delete-conflicting-outputs` if Hive models were touched.
    - Refactor for clarity, immutability, and adherence to `rules/common/coding_style.md`.
-4. **Verify (`skills/verification-loop/SKILL.md`)**:
+4. **Verify (`skills/verification-loop/SKILL.md` / `skills/flow-verification/SKILL.md`)**:
    - Run `dart format .` → `flutter analyze` → `flutter test`.
+   - For end-to-end user journeys without creating test files, run `/flow-verification` to trace flows into `app-test-flow.md`.
    - Review diffs against `personas/code-reviewer.md` and `rules/common/security.md`.
 
 ## 3. Personas (Roles)

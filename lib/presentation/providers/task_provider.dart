@@ -8,6 +8,7 @@ import '../../core/constants/enums.dart';
 import '../../core/services/notification_service.dart';
 import '../../data/repositories/task_repository.dart';
 import '../../data/models/task_model.dart';
+import '../../data/models/task_filter_state.dart';
 
 /// Task state management provider
 ///
@@ -54,7 +55,7 @@ class TaskProvider with ChangeNotifier {
 
   /// Current user ID
   String? _userId;
-  
+
   /// Ensures we only trigger reschedule after initial data sync once
   bool _hasInitialSyncCompleted = false;
 
@@ -74,14 +75,33 @@ class TaskProvider with ChangeNotifier {
   String _titleError = "";
   String _descriptionError = "";
 
+  /// Active filter criteria for Pending tab
+  TaskFilterState _pendingFilterState = const TaskFilterState();
+
+  /// Active filter criteria for Completed tab
+  TaskFilterState _completedFilterState = const TaskFilterState();
+
+  bool _disposed = false;
+  bool _isProcessingSnapshot = false;
+  List<TaskModel>? _pendingSnapshotTasks;
+
   // ============================================================================
   // GETTERS
   // ============================================================================
 
   @override
   void dispose() {
+    _disposed = true;
     _taskSubscription?.cancel();
+    _drawerIndex.dispose();
     super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) {
+      super.notifyListeners();
+    }
   }
 
   /// Get all tasks
@@ -177,7 +197,46 @@ class TaskProvider with ChangeNotifier {
   String get titleError => _titleError;
   String get descriptionError => _descriptionError;
 
+  /// Get filter state for Pending tab
+  TaskFilterState get pendingFilterState => _pendingFilterState;
 
+  /// Get filter state for Completed tab
+  TaskFilterState get completedFilterState => _completedFilterState;
+
+  /// Get active tab's filter state
+  TaskFilterState get activeFilterState =>
+      _tabviewIndex == 0 ? _pendingFilterState : _completedFilterState;
+
+  /// Get filtered pending tasks (strictly applies _pendingFilterState and sort)
+  List<TaskModel> get filteredPendingTasks => _sortTasks(
+    applyTaskFilter(pendingTasks, _pendingFilterState, isCompletedTab: false),
+  );
+
+  /// Get filtered completed tasks (strictly applies _completedFilterState and sort)
+  List<TaskModel> get filteredCompletedTasks => _sortTasks(
+    applyTaskFilter(
+      completedTasks,
+      _completedFilterState,
+      isCompletedTab: true,
+    ),
+  );
+
+  /// Dynamic tag extractors deriving only tags present in current datasets
+  Set<TaskPriority> get availablePendingPriorities => {
+    for (final t in pendingTasks) t.priority,
+  };
+
+  Set<TaskCategory> get availablePendingCategories => {
+    for (final t in pendingTasks) t.category,
+  };
+
+  Set<TaskPriority> get availableCompletedPriorities => {
+    for (final t in completedTasks) t.priority,
+  };
+
+  Set<TaskCategory> get availableCompletedCategories => {
+    for (final t in completedTasks) t.category,
+  };
 
   // ============================================================================
   // INITIALIZATION
@@ -187,56 +246,105 @@ class TaskProvider with ChangeNotifier {
   ///
   /// Listens to Firestore stream which instantly returns local cache then syncs
   Future<void> initialize() async {
-    _userId = FirebaseAuth.instance.currentUser?.uid;
-    final prefs = await SharedPreferences.getInstance();
-    final savedIndex = prefs.getInt('fallback_tab_index');
-
-    if (savedIndex != null) {
-      setDrawerIndex(3);
-    }
-
-    if (_userId == null) {
-      _isInitialLoading = false;
-      _taskSubscription?.cancel();
-      notifyListeners();
-      return;
-    }
-    
-    _isInitialLoading = true;
-    _hasInitialSyncCompleted = false;
-    notifyListeners();
-
+    SharedPreferences? prefs;
     try {
+      _userId = FirebaseAuth.instance.currentUser?.uid;
+      try {
+        prefs = await SharedPreferences.getInstance();
+        final savedIndex = prefs.getInt('fallback_tab_index');
+        if (savedIndex != null) {
+          setDrawerIndex(3);
+        }
+      } catch (e) {
+        debugPrint('Failed to read fallback_tab_index: $e');
+      }
+
+      if (_userId == null) {
+        _isInitialLoading = false;
+        _taskSubscription?.cancel();
+        _taskSubscription = null;
+        notifyListeners();
+        return;
+      }
+
+      _isInitialLoading = true;
+      _hasInitialSyncCompleted = false;
+      _errorMessage = null;
+      notifyListeners();
+
       _taskSubscription?.cancel();
-      _taskSubscription = _taskRepository.tasksStream(_userId!).listen(
-        (tasks) async {
-          _tasks = tasks;
-          _isInitialLoading = false;
-          notifyListeners();
-          
-          if (!_hasInitialSyncCompleted) {
-            _hasInitialSyncCompleted = true;
-            // ✨ NEW: Reschedule active reminders upon completing initial sync!
-            await NotificationService.rescheduleActiveRemindersForCurrentUser();
-          }
-          
-          await NotificationService.checkAndNotifyOverdueTasks(_tasks);
-        },
-        onError: (e) {
-          _errorMessage = e.toString();
-          _isInitialLoading = false;
-          debugPrint('Stream error: $_errorMessage');
-          notifyListeners();
-        },
-      );
+      _taskSubscription = _taskRepository
+          .tasksStream(_userId!)
+          .listen(
+            (tasks) {
+              _tasks = tasks;
+              _isInitialLoading = false;
+              notifyListeners();
+              _scheduleTaskSnapshotProcessing(tasks);
+            },
+            onError: (e) {
+              _errorMessage = e.toString();
+              _isInitialLoading = false;
+              debugPrint('Stream error: $_errorMessage');
+              notifyListeners();
+            },
+          );
     } catch (e) {
       _errorMessage = e.toString();
       _isInitialLoading = false;
       debugPrint('Error during initialization: $_errorMessage');
       notifyListeners();
     } finally {
-      // Crucial: Clear it immediately so next clean launch defaults back to 0
-      await prefs.remove('fallback_tab_index');
+      if (prefs != null) {
+        try {
+          await prefs.remove('fallback_tab_index');
+        } catch (e) {
+          debugPrint('Failed to clear fallback_tab_index: $e');
+        }
+      }
+    }
+  }
+
+  void _scheduleTaskSnapshotProcessing(List<TaskModel> tasks) {
+    if (_disposed) return;
+    _pendingSnapshotTasks = tasks;
+    if (_isProcessingSnapshot) return;
+
+    _processNextSnapshot();
+  }
+
+  void _processNextSnapshot() {
+    if (_disposed || _pendingSnapshotTasks == null) return;
+    final tasksToProcess = _pendingSnapshotTasks!;
+    _pendingSnapshotTasks = null;
+    _isProcessingSnapshot = true;
+
+    _handleTaskSnapshot(tasksToProcess)
+        .catchError((Object error, StackTrace st) {
+          debugPrint('Error handling task snapshot: $error');
+          _errorMessage = 'Notification sync error: $error';
+          notifyListeners();
+        })
+        .whenComplete(() {
+          _isProcessingSnapshot = false;
+          if (_pendingSnapshotTasks != null) {
+            _processNextSnapshot();
+          }
+        });
+  }
+
+  Future<void> _handleTaskSnapshot(List<TaskModel> tasks) async {
+    try {
+      if (!_hasInitialSyncCompleted) {
+        _hasInitialSyncCompleted = true;
+        // Reschedule active reminders upon completing initial sync
+        await NotificationService.rescheduleActiveRemindersForCurrentUser();
+      }
+
+      await NotificationService.checkAndNotifyOverdueTasks(tasks);
+    } catch (e) {
+      debugPrint('_handleTaskSnapshot error: $e');
+      rethrow;
     }
   }
 
@@ -270,6 +378,7 @@ class TaskProvider with ChangeNotifier {
     _setLoading(true);
     _clearError();
 
+    final previousTasks = List<TaskModel>.of(_tasks);
     try {
       final task = TaskModel(
         id: _uuid.v4(),
@@ -290,7 +399,7 @@ class TaskProvider with ChangeNotifier {
       _tasks = [task, ..._tasks];
       notifyListeners();
 
-      // APP FLOW: Save to Firestore instantly. Stream updates UI.
+      // Save to Firestore.
       await _taskRepository.createTask(task);
       debugPrint('createTask: Successfully created task: ${task.id}');
 
@@ -299,6 +408,7 @@ class TaskProvider with ChangeNotifier {
       }
       return true;
     } catch (e) {
+      _tasks = previousTasks;
       _setError(e.toString());
       debugPrint('createTask: Error creating task: $e');
       return false;
@@ -319,6 +429,7 @@ class TaskProvider with ChangeNotifier {
     _clearError();
     notifyListeners();
 
+    final previousTasks = List<TaskModel>.of(_tasks);
     try {
       final oldTaskIndex = _tasks.indexWhere((t) => t.id == updatedTask.id);
       final oldTask = oldTaskIndex != -1 ? _tasks[oldTaskIndex] : updatedTask;
@@ -327,7 +438,12 @@ class TaskProvider with ChangeNotifier {
       final bool newlyIncomplete =
           oldTask.isCompleted && !updatedTask.isCompleted;
 
-      // APP FLOW: Save locally immediately, syncs to cloud in background
+      // Optimistic update
+      if (oldTaskIndex != -1) {
+        _tasks = List<TaskModel>.of(_tasks)..[oldTaskIndex] = updatedTask;
+        notifyListeners();
+      }
+
       await _taskRepository.updateTask(updatedTask);
       debugPrint('updateTask: Successfully updated task: ${updatedTask.id}');
 
@@ -349,6 +465,7 @@ class TaskProvider with ChangeNotifier {
       }
       return true;
     } catch (e) {
+      _tasks = previousTasks;
       _setError(e.toString());
       debugPrint('updateTask: Error updating task: $e');
       return false;
@@ -460,17 +577,19 @@ class TaskProvider with ChangeNotifier {
   Future<bool> deleteTask(String taskId) async {
     _setLoading(true);
     _clearError();
+
+    final previousTasks = List<TaskModel>.of(_tasks);
+    _tasks = _tasks.where((t) => t.id != taskId).toList();
     notifyListeners();
 
     try {
       await NotificationService.cancelTaskReminder(taskId);
-
-      // APP FLOW: Deletes locally instantly, schedules cloud delete in background
       await _taskRepository.deleteTask(taskId);
       debugPrint('deleteTask: Successfully deleted task: $taskId');
 
       return true;
     } catch (e) {
+      _tasks = previousTasks;
       _setError(e.toString());
       debugPrint('deleteTask: Error deleting task: $e');
       return false;
@@ -553,6 +672,74 @@ class TaskProvider with ChangeNotifier {
   // ============================================================================
   // FILTER & SEARCH OPERATIONS
   // ============================================================================
+
+  void updatePendingFilter(TaskFilterState filter) {
+    _pendingFilterState = filter;
+    notifyListeners();
+  }
+
+  void updateCompletedFilter(TaskFilterState filter) {
+    _completedFilterState = filter;
+    notifyListeners();
+  }
+
+  void clearPendingFilter() {
+    _pendingFilterState = const TaskFilterState();
+    notifyListeners();
+  }
+
+  void clearCompletedFilter() {
+    _completedFilterState = const TaskFilterState();
+    notifyListeners();
+  }
+
+  void clearActiveFilter() {
+    if (_tabviewIndex == 0) {
+      clearPendingFilter();
+    } else {
+      clearCompletedFilter();
+    }
+  }
+
+  void removeFilterPriority(
+    TaskPriority priority, {
+    required bool isCompletedTab,
+  }) {
+    if (isCompletedTab) {
+      _completedFilterState = _completedFilterState.removePriority(priority);
+    } else {
+      _pendingFilterState = _pendingFilterState.removePriority(priority);
+    }
+    notifyListeners();
+  }
+
+  void removeFilterCategory(
+    TaskCategory category, {
+    required bool isCompletedTab,
+  }) {
+    if (isCompletedTab) {
+      _completedFilterState = _completedFilterState.removeCategory(category);
+    } else {
+      _pendingFilterState = _pendingFilterState.removeCategory(category);
+    }
+    notifyListeners();
+  }
+
+  void resetFilterDate({required bool isCompletedTab}) {
+    if (isCompletedTab) {
+      _completedFilterState = _completedFilterState.resetDatePreset();
+    } else {
+      _pendingFilterState = _pendingFilterState.resetDatePreset();
+    }
+    notifyListeners();
+  }
+
+  void resetFilterTimeStatus({required bool isCompletedTab}) {
+    if (isCompletedTab) {
+      _completedFilterState = _completedFilterState.resetTimeStatus();
+      notifyListeners();
+    }
+  }
 
   void setFilter(TaskFilter filter) {
     _currentFilter = filter;
@@ -659,6 +846,8 @@ class TaskProvider with ChangeNotifier {
       _errorMessage = null;
       _userId = null;
       _currentFilter = TaskFilter.all;
+      _pendingFilterState = const TaskFilterState();
+      _completedFilterState = const TaskFilterState();
       _drawerIndex.value = 0;
       NotificationService.cancelAllReminders();
       debugPrint('reset: Successfully reset task provider state');

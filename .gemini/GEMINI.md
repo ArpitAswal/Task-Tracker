@@ -37,3 +37,4 @@ Active stack: Provider · Hive · Cloud Firestore · Firebase Auth · FCM · flu
 - /build-fix: `@.agent/workflows/build-fix.md`
 - /verify: `@.agent/workflows/verify.md`
 - /document: `@.agent/workflows/document.md`
+- /flow-verification: `@.agent/workflows/flow-verification.md`

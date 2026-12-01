@@ -71,6 +71,33 @@ extension ContextExtensions on BuildContext {
   /// Check if device is desktop (width >= 900)
   bool get isDesktop => screenWidth >= 900;
 
+  /// Check if height is short (height <= 550, protecting landscape phones/split screens)
+  bool get isShortViewport => screenHeight <= 550;
+
+  /// Compact: width < 600 OR height <= 550
+  bool get isCompact => screenWidth < 600 || isShortViewport;
+
+  /// Medium: 600 <= width <= 840 AND height > 550
+  bool get isMedium =>
+      screenWidth >= 600 && screenWidth <= 840 && !isShortViewport;
+
+  /// Expanded: width > 840 AND height > 550
+  bool get isExpanded => screenWidth > 840 && !isShortViewport;
+
+  /// Adaptive horizontal padding
+  double get horizontalPadding {
+    if (isCompact) return 16.0;
+    if (isMedium) return 24.0;
+    return 32.0;
+  }
+
+  /// Adaptive vertical spacing
+  double get verticalSpacing {
+    if (isCompact) return 12.0;
+    if (isMedium) return 20.0;
+    return 24.0;
+  }
+
   /// Get responsive value based on screen size
   T responsiveValue<T>({required T mobile, T? tablet, T? desktop}) {
     if (isDesktop && desktop != null) return desktop;
@@ -199,12 +226,14 @@ extension ContextExtensions on BuildContext {
   void clearSnackBars() {
     ScaffoldMessenger.of(this).clearSnackBars();
   }
+
   /// Show exit confirmation dialog
   Future<bool?> showExitDialog() {
     final loc = AppLocalizations.of(this);
     return showAlertDialog(
       title: loc?.translate('exit_app_title') ?? 'Exit App',
-      message: loc?.translate('exit_app_msg') ?? 'Are you sure you want to exit?',
+      message:
+          loc?.translate('exit_app_msg') ?? 'Are you sure you want to exit?',
       confirmText: loc?.translate('yes') ?? 'Yes',
       cancelText: loc?.translate('no') ?? 'No',
     );
@@ -221,7 +250,7 @@ extension ContextExtensions on BuildContext {
   }) {
     final theme = this.theme;
     final loc = AppLocalizations.of(this);
-    
+
     return showDialog<bool>(
       context: this,
       barrierDismissible: false,
@@ -248,14 +277,10 @@ extension ContextExtensions on BuildContext {
                       color: iconColor.withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      icon,
-                      size: 36,
-                      color: iconColor,
-                    ),
+                    child: Icon(icon, size: 36, color: iconColor),
                   ),
                   const SizedBox(height: 20),
-                  
+
                   // Centered Title
                   Text(
                     title,
@@ -266,7 +291,7 @@ extension ContextExtensions on BuildContext {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  
+
                   // Centered Message
                   Text(
                     message,
@@ -277,7 +302,7 @@ extension ContextExtensions on BuildContext {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  
+
                   // Row of Action buttons
                   Row(
                     children: [
@@ -304,7 +329,7 @@ extension ContextExtensions on BuildContext {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      
+
                       // Confirm button
                       Expanded(
                         child: ElevatedButton(
@@ -320,9 +345,7 @@ extension ContextExtensions on BuildContext {
                           ),
                           child: Text(
                             confirmText ?? loc?.translate('yes') ?? 'Yes',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ),
                       ),
@@ -337,4 +360,3 @@ extension ContextExtensions on BuildContext {
     );
   }
 }
-

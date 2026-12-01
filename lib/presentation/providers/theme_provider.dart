@@ -4,20 +4,46 @@ import '../../core/constants/app_constants.dart';
 
 class ThemeProvider with ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.system;
-  late SharedPreferences _prefs;
+  SharedPreferences? _prefs;
+  bool _isInitialized = false;
+  bool _disposed = false;
+  String? _errorMessage;
 
   ThemeMode get themeMode => _themeMode;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
   bool get isLightMode => _themeMode == ThemeMode.light;
   bool get isSystemMode => _themeMode == ThemeMode.system;
+  bool get isInitialized => _isInitialized;
+  String? get errorMessage => _errorMessage;
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) {
+      super.notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   // Initialize theme from storage
   Future<void> initialize() async {
-    _prefs = await SharedPreferences.getInstance();
-    final savedTheme = _prefs.getString(StorageKeys.themeMode);
+    try {
+      _prefs = await SharedPreferences.getInstance();
+      final savedTheme = _prefs?.getString(StorageKeys.themeMode);
 
-    if (savedTheme != null) {
-      _themeMode = _getThemeModeFromString(savedTheme);
+      if (savedTheme != null) {
+        _themeMode = _getThemeModeFromString(savedTheme);
+      }
+      _isInitialized = true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      _isInitialized = true;
+      debugPrint('ThemeProvider init failed: $e');
+    } finally {
       notifyListeners();
     }
   }
@@ -27,11 +53,17 @@ class ThemeProvider with ChangeNotifier {
     if (_themeMode == mode) return;
 
     _themeMode = mode;
-    await _prefs.setString(
-      StorageKeys.themeMode,
-      _getStringFromThemeMode(mode),
-    );
     notifyListeners();
+
+    try {
+      _prefs ??= await SharedPreferences.getInstance();
+      await _prefs?.setString(
+        StorageKeys.themeMode,
+        _getStringFromThemeMode(mode),
+      );
+    } catch (e) {
+      debugPrint('Failed to persist themeMode: $e');
+    }
   }
 
   // Toggle between light and dark (useful for quick toggle)

@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:task_tracker/core/utils/extensions/context_extension.dart';
@@ -27,15 +28,45 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   final _emailFocusNode = FocusNode();
   final _passwordFocusNode = FocusNode();
+  late final TapGestureRecognizer _termsRecognizer;
+  late final TapGestureRecognizer _privacyRecognizer;
 
   @override
   void initState() {
     super.initState();
+    _termsRecognizer = TapGestureRecognizer()
+      ..onTap = () {
+        AppRoutes.navigateTo(
+          context,
+          AppRoutes.terms,
+          arguments: {
+            'title':
+                AppLocalizations.of(context)?.termsService ??
+                'Terms of Service',
+            'assetPath': 'assets/legal/terms.md',
+          },
+        );
+      };
+    _privacyRecognizer = TapGestureRecognizer()
+      ..onTap = () {
+        AppRoutes.navigateTo(
+          context,
+          AppRoutes.privacy,
+          arguments: {
+            'title':
+                AppLocalizations.of(context)?.privacyPolicy ?? 'Privacy Policy',
+            'assetPath': 'assets/legal/privacy.md',
+          },
+        );
+      };
+
     _loadSavedCredentials();
   }
 
   @override
   void dispose() {
+    _termsRecognizer.dispose();
+    _privacyRecognizer.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _emailFocusNode.dispose();
@@ -67,18 +98,18 @@ class _LoginScreenState extends State<LoginScreen> {
       message: loc?.translate('logging_in') ?? 'Logging in...', // or localized
       future: context.read<AuthProvider>().login(
         email: _emailController.text.trim(),
-        password: _passwordController.text.trim(),
+        password: _passwordController.text,
         rememberMe: context.read<AuthProvider>().isRememberMe,
       ),
     );
 
     if (!mounted) return;
 
-    context.read<TaskProvider>().initialize();
     if (success) {
       // ✨ Use context extensions
       context.showSuccessToast('login_success');
       if (context.read<AuthProvider>().isEmailVerify) {
+        context.read<TaskProvider>().initialize();
         AppRoutes.navigateAndRemoveUntil(context, AppRoutes.home);
       } else {
         AppRoutes.navigateTo(
@@ -94,7 +125,7 @@ class _LoginScreenState extends State<LoginScreen> {
           context.read<AuthProvider>().errorMessage!.contains(
             "user-profile-error",
           )) {
-        AppRoutes.navigateAndRemoveUntil(context, AppRoutes.profile);
+        AppRoutes.navigateAndRemoveUntil(context, AppRoutes.profileSetup);
       } else {
         context.showErrorToast(
           (context.read<AuthProvider>().errorMessage != null &&
@@ -114,7 +145,11 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _navigateToForgotPassword() {
-    AppRoutes.navigateTo(context, AppRoutes.forgotPassword);
+    AppRoutes.navigateTo(
+      context,
+      AppRoutes.forgotPassword,
+      arguments: {'email': _emailController.text.trim()},
+    );
   }
 
   @override
@@ -178,7 +213,27 @@ class _LoginScreenState extends State<LoginScreen> {
                                         : theme.textTheme.bodySmall,
                                     children: [
                                       TextSpan(
-                                        text: ' ${localization.termsPrivacy}',
+                                        text: ' ${localization.termsService}',
+                                        recognizer: _termsRecognizer,
+                                        style: (context.isTablet)
+                                            ? theme.textTheme.titleLarge
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.bold,
+                                                    color: theme
+                                                        .colorScheme
+                                                        .primary,
+                                                  )
+                                            : theme.textTheme.bodySmall
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.bold,
+                                                    color: theme
+                                                        .colorScheme
+                                                        .primary,
+                                                  ),
+                                      ),
+                                      TextSpan(
+                                        text: ' ${localization.privacyPolicy}',
+                                        recognizer: _privacyRecognizer,
                                         style: (context.isTablet)
                                             ? theme.textTheme.titleLarge
                                                   ?.copyWith(
@@ -202,37 +257,43 @@ class _LoginScreenState extends State<LoginScreen> {
 
                               SizedBox(height: size.height * 0.04),
 
-                              // Email Field
-                              EmailTextField(
-                                controller: _emailController,
-                                focusNode: _emailFocusNode,
-                                labelText: localization.emailAddress,
-                                textInputAction: TextInputAction.next,
-                                validator: (value) => Validators.validateEmail(
-                                  value,
-                                  errorMessage: localization.emailRequired,
-                                  context: context,
-                                ),
-                              ),
-
-                              const SizedBox(height: 16),
-
-                              // Password Field
-                              PasswordTextField(
-                                controller: _passwordController,
-                                focusNode: _passwordFocusNode,
-                                labelText: localization.password,
-                                textInputAction: TextInputAction.done,
-                                validator: (value) =>
-                                    Validators.validatePassword(
-                                      value,
-                                      errorMessage:
-                                          localization.passwordRequired,
-                                      context: context,
+                              AutofillGroup(
+                                child: Column(
+                                  children: [
+                                    // Email Field
+                                    EmailTextField(
+                                      controller: _emailController,
+                                      focusNode: _emailFocusNode,
+                                      labelText: localization.emailAddress,
+                                      textInputAction: TextInputAction.next,
+                                      validator: (value) =>
+                                          Validators.validateEmail(
+                                            value,
+                                            errorMessage:
+                                                localization.emailRequired,
+                                            context: context,
+                                          ),
                                     ),
-                                onFieldSubmitted: (_) => {
-                                  _formKey.currentState!.validate(),
-                                },
+
+                                    const SizedBox(height: 16),
+
+                                    // Password Field
+                                    PasswordTextField(
+                                      controller: _passwordController,
+                                      focusNode: _passwordFocusNode,
+                                      labelText: localization.password,
+                                      textInputAction: TextInputAction.done,
+                                      validator: (value) =>
+                                          Validators.validatePassword(
+                                            value,
+                                            errorMessage:
+                                                localization.passwordRequired,
+                                            context: context,
+                                          ),
+                                      onFieldSubmitted: (_) => _handleLogin(),
+                                    ),
+                                  ],
+                                ),
                               ),
 
                               SizedBox(height: (context.isTablet ? 6 : 0)),
