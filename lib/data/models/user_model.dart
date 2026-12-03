@@ -137,7 +137,8 @@ class UserModel extends HiveObject {
       'lastActiveDate': lastActiveDate != null
           ? Timestamp.fromDate(lastActiveDate!)
           : null,
-      'updatedAt': Timestamp.fromDate(createdAt),
+      // Persist updatedAt timestamp accurately rather than copying createdAt
+      'updatedAt': updatedAt != null ? Timestamp.fromDate(updatedAt!) : null,
       'completedTasksCount': completedTasksCount,
     };
   }
@@ -174,8 +175,8 @@ class UserModel extends HiveObject {
   /// Converts Firestore Timestamp to DateTime
   factory UserModel.fromJson(Map<String, dynamic> json) {
     return UserModel(
-      uid: json['uid'] as String,
-      email: json['email'] as String,
+      uid: json['uid'] as String? ?? '',
+      email: json['email'] as String? ?? '',
       displayName: json['displayName'] as String?,
       photoUrl: json['photoUrl'] as String?,
       createdAt: json['createdAt'] != null
@@ -189,17 +190,17 @@ class UserModel extends HiveObject {
       firstName: json['firstName'] as String?,
       lastName: json['lastName'] as String?,
       gender: json['gender'] as String?,
-      age: json['age'] as int?,
+      age: (json['age'] as num?)?.toInt(),
       location: json['location'] as String?,
-      currentStreak: json['currentStreak'] as int? ?? 0,
-      longestStreak: json['longestStreak'] as int? ?? 0,
+      currentStreak: (json['currentStreak'] as num?)?.toInt() ?? 0,
+      longestStreak: (json['longestStreak'] as num?)?.toInt() ?? 0,
       lastActiveDate: json['lastActiveDate'] != null
           ? (json['lastActiveDate'] as Timestamp).toDate()
           : null,
       updatedAt: json['updatedAt'] != null
           ? (json['updatedAt'] as Timestamp).toDate()
           : null,
-      completedTasksCount: json['completedTasksCount'] as int? ?? 0,
+      completedTasksCount: (json['completedTasksCount'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -249,22 +250,27 @@ class UserModel extends HiveObject {
 
   /// ✨ NEW: Create a copy of model with updated fields
   ///
-  /// Immutable update pattern - returns new instance
-  /// Only specified fields are updated, others remain same
+  /// Immutable update pattern - returns new instance.
+  /// Optional clear flags allow explicitly resetting nullable profile fields to null.
   UserModel copyWith({
     String? uid,
     String? email,
     String? displayName,
     String? photoUrl,
+    bool clearPhotoUrl = false,
     DateTime? createdAt,
     DateTime? lastLoginAt,
     bool? isEmailVerified,
     Map<String, dynamic>? preferences,
     String? firstName,
     String? lastName,
+    bool clearLastName = false,
     String? gender,
+    bool clearGender = false,
     int? age,
+    bool clearAge = false,
     String? location,
+    bool clearLocation = false,
     int? currentStreak,
     int? longestStreak,
     DateTime? lastActiveDate,
@@ -275,16 +281,16 @@ class UserModel extends HiveObject {
       uid: uid ?? this.uid,
       email: email ?? this.email,
       displayName: displayName ?? this.displayName,
-      photoUrl: photoUrl ?? this.photoUrl,
+      photoUrl: clearPhotoUrl ? null : (photoUrl ?? this.photoUrl),
       createdAt: createdAt ?? this.createdAt,
       lastLoginAt: lastLoginAt ?? this.lastLoginAt,
       isEmailVerified: isEmailVerified ?? this.isEmailVerified,
       preferences: preferences ?? this.preferences,
       firstName: firstName ?? this.firstName,
-      lastName: lastName ?? this.lastName,
-      gender: gender ?? this.gender,
-      age: age ?? this.age,
-      location: location ?? this.location,
+      lastName: clearLastName ? null : (lastName ?? this.lastName),
+      gender: clearGender ? null : (gender ?? this.gender),
+      age: clearAge ? null : (age ?? this.age),
+      location: clearLocation ? null : (location ?? this.location),
       currentStreak: currentStreak ?? this.currentStreak,
       longestStreak: longestStreak ?? this.longestStreak,
       lastActiveDate: lastActiveDate ?? this.lastActiveDate,
@@ -326,23 +332,36 @@ class UserModel extends HiveObject {
     return displayName;
   }
 
-  /// Get user's initials for avatar
-  /// Returns first letter of email if no display name
+  /// Get user's initials for avatar.
+  /// Handles consecutive/trailing spaces in displayName and guards against empty email.
   String get initials {
-    if (firstName != null && firstName!.isNotEmpty) {
-      if (lastName != null && lastName!.isNotEmpty) {
-        return '${firstName![0]}${lastName![0]}'.toUpperCase();
+    final trimmedFirst = firstName?.trim();
+    final trimmedLast = lastName?.trim();
+    if (trimmedFirst != null && trimmedFirst.isNotEmpty) {
+      if (trimmedLast != null && trimmedLast.isNotEmpty) {
+        return '${trimmedFirst[0]}${trimmedLast[0]}'.toUpperCase();
       }
-      return firstName![0].toUpperCase();
+      return trimmedFirst[0].toUpperCase();
     }
-    if (displayName != null && displayName!.isNotEmpty) {
-      final parts = displayName!.split(' ');
+    if (displayName != null && displayName!.trim().isNotEmpty) {
+      // Filter empty segments so consecutive/trailing spaces cannot trigger RangeError
+      final parts = displayName!
+          .trim()
+          .split(RegExp(r'\s+'))
+          .where((part) => part.isNotEmpty)
+          .toList();
       if (parts.length >= 2) {
         return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
       }
-      return displayName![0].toUpperCase();
+      if (parts.isNotEmpty) {
+        return parts[0][0].toUpperCase();
+      }
     }
-    return email[0].toUpperCase();
+    final trimmedEmail = email.trim();
+    if (trimmedEmail.isNotEmpty) {
+      return trimmedEmail[0].toUpperCase();
+    }
+    return '?';
   }
 
   /// Check if user has a profile photo

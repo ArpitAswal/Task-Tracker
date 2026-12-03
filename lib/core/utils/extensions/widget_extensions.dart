@@ -32,6 +32,7 @@ extension WidgetExtensions on BuildContext {
     TextCapitalization textCapitalization = TextCapitalization.none,
     List<TextInputFormatter>? inputFormatters,
     bool enabled = true,
+    bool readOnly = false,
     String? errorText,
   }) {
     final theme = Theme.of(this);
@@ -46,6 +47,7 @@ extension WidgetExtensions on BuildContext {
       maxLines: maxLines,
       obscureText: obscureText,
       enabled: enabled,
+      readOnly: readOnly,
       textCapitalization: textCapitalization,
       inputFormatters: inputFormatters,
       style: theme.textTheme.bodyLarge,
@@ -112,11 +114,16 @@ extension WidgetExtensions on BuildContext {
     double? width,
   }) {
     final theme = Theme.of(this);
-    height = isTablet ? 62 : 44;
+    final resolvedHeight = height ?? (isTablet || isDesktop ? 56.0 : 48.0);
+    // Align CTA typography cleanly to M3 Title/Label scale across mobile & tablet
+    final buttonTextStyle = theme.textTheme.titleLarge?.copyWith(
+        fontWeight: FontWeight.w600,
+       color: colorScheme.onSecondary
+    );
 
     return SizedBox(
       width: width ?? double.infinity,
-      height: height,
+      height: resolvedHeight,
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
         style: theme.elevatedButtonTheme.style,
@@ -132,8 +139,11 @@ extension WidgetExtensions on BuildContext {
             : Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (icon != null) ...[Icon(icon, size: (isTablet ? 36 : 24))],
-                  Text(label),
+                  if (icon != null) ...[
+                    Icon(icon, size: (isTablet ? 28 : 20)),
+                    const SizedBox(width: 8),
+                  ],
+                  Text(label, style: buttonTextStyle),
                 ],
               ),
       ),
@@ -152,11 +162,11 @@ extension WidgetExtensions on BuildContext {
     Color? color,
   }) {
     final theme = Theme.of(this);
-    height = isTablet ? 62 : 44;
+    final resolvedHeight = height ?? (isTablet || isDesktop ? 56.0 : 48.0);
 
     return SizedBox(
       width: width ?? double.infinity,
-      height: height,
+      height: resolvedHeight,
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
@@ -177,15 +187,19 @@ extension WidgetExtensions on BuildContext {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: isTablet ? 32 : 21),
+              Icon(icon, size: isTablet ? 28 : 20),
               const SizedBox(width: 8),
             ],
             Text(
               label,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: color ?? theme.colorScheme.primary,
-              ),
+              style:
+                  (isCompact
+                          ? theme.textTheme.titleSmall
+                          : theme.textTheme.titleMedium)
+                      ?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: color ?? theme.colorScheme.primary,
+                      ),
             ),
           ],
         ),
@@ -203,10 +217,10 @@ extension WidgetExtensions on BuildContext {
     double? height,
     double? width,
   }) {
-    height = isTablet ? 62 : 44;
+    final resolvedHeight = height ?? (isTablet || isDesktop ? 56.0 : 48.0);
     return SizedBox(
       width: width ?? double.infinity,
-      height: height,
+      height: resolvedHeight,
       child: ElevatedButton(
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
@@ -221,15 +235,19 @@ extension WidgetExtensions on BuildContext {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: isTablet ? 32 : 21),
+              Icon(icon, size: isTablet ? 28 : 20),
               const SizedBox(width: 8),
             ],
             Text(
               label,
-              style: Theme.of(this).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: AppColors.error,
-              ),
+              style:
+                  (isCompact
+                          ? Theme.of(this).textTheme.titleSmall
+                          : Theme.of(this).textTheme.titleMedium)
+                      ?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.error,
+                      ),
             ),
           ],
         ),
@@ -247,6 +265,9 @@ extension WidgetExtensions on BuildContext {
   }) {
     final theme = Theme.of(this);
     final borderRadius = BorderRadius.circular(isTablet ? 36 : 24);
+    final tabTextStyle =
+        (isCompact ? theme.textTheme.titleSmall : theme.textTheme.titleMedium)
+            ?.copyWith(fontWeight: FontWeight.w600);
 
     if (isSelected) {
       return ElevatedButton(
@@ -259,7 +280,7 @@ extension WidgetExtensions on BuildContext {
             RoundedRectangleBorder(borderRadius: borderRadius),
           ),
         ),
-        child: Text(label),
+        child: Text(label, style: tabTextStyle),
       );
     } else {
       return OutlinedButton(
@@ -272,7 +293,7 @@ extension WidgetExtensions on BuildContext {
             RoundedRectangleBorder(borderRadius: borderRadius),
           ),
         ),
-        child: Text(label),
+        child: Text(label, style: tabTextStyle),
       );
     }
   }

@@ -199,9 +199,11 @@ class _TaskFilterModalState extends State<TaskFilterModal> {
                     const SizedBox(width: 8),
                     Text(
                       loc?.translate('filters') ?? 'Filters',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style:
+                          (context.isCompact
+                                  ? theme.textTheme.titleLarge
+                                  : theme.textTheme.headlineSmall)
+                              ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
@@ -216,10 +218,14 @@ class _TaskFilterModalState extends State<TaskFilterModal> {
                         ),
                         child: Text(
                           loc?.translate('clear_all') ?? 'Clear All',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: colorScheme.error,
-                          ),
+                          style:
+                              (context.isCompact
+                                      ? theme.textTheme.labelLarge
+                                      : theme.textTheme.titleMedium)
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: colorScheme.error,
+                                  ),
                         ),
                       ),
                     IconButton(
@@ -531,10 +537,14 @@ class _TaskFilterModalState extends State<TaskFilterModal> {
                 ),
                 child: Text(
                   loc?.translate('apply') ?? 'Apply',
-                  style: context.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onSecondary,
-                  ),
+                  style:
+                      (context.isCompact
+                              ? context.textTheme.titleMedium
+                              : context.textTheme.titleLarge)
+                          ?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.onSecondary,
+                          ),
                 ),
               ),
             ),
@@ -556,9 +566,11 @@ class _TaskFilterModalState extends State<TaskFilterModal> {
         const SizedBox(width: 6),
         Text(
           title,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
+          style:
+              (context.isCompact
+                      ? theme.textTheme.titleSmall
+                      : theme.textTheme.titleMedium)
+                  ?.copyWith(fontWeight: FontWeight.bold),
         ),
       ],
     );

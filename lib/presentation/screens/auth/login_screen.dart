@@ -185,7 +185,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               // Title
                               Text(
                                 localization.loginTitle,
-                                style: theme.textTheme.displayMedium,
+                                style: theme.textTheme.displaySmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
 
                               const SizedBox(height: 8),
@@ -199,56 +201,25 @@ class _LoginScreenState extends State<LoginScreen> {
                                   textAlign: TextAlign.center,
                                   text: TextSpan(
                                     text: localization.loginSubtitle,
-                                    style: (context.isTablet)
-                                        ? theme.textTheme.titleLarge?.copyWith(
-                                            color: theme
-                                                .textTheme
-                                                .bodySmall
-                                                ?.color,
-                                            fontWeight: theme
-                                                .textTheme
-                                                .bodySmall
-                                                ?.fontWeight,
-                                          )
-                                        : theme.textTheme.bodySmall,
+                                    style: theme.textTheme.bodySmall,
                                     children: [
                                       TextSpan(
-                                        text: ' ${localization.termsService}',
+                                        text: ' ${localization.termsService} ',
                                         recognizer: _termsRecognizer,
-                                        style: (context.isTablet)
-                                            ? theme.textTheme.titleLarge
-                                                  ?.copyWith(
-                                                    fontWeight: FontWeight.bold,
-                                                    color: theme
-                                                        .colorScheme
-                                                        .primary,
-                                                  )
-                                            : theme.textTheme.bodySmall
-                                                  ?.copyWith(
-                                                    fontWeight: FontWeight.bold,
-                                                    color: theme
-                                                        .colorScheme
-                                                        .primary,
-                                                  ),
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.bold,
+                                              color: theme.colorScheme.primary,
+                                            ),
                                       ),
                                       TextSpan(
-                                        text: ' ${localization.privacyPolicy}',
+                                        text: '& ${localization.privacyPolicy}',
                                         recognizer: _privacyRecognizer,
-                                        style: (context.isTablet)
-                                            ? theme.textTheme.titleLarge
-                                                  ?.copyWith(
-                                                    fontWeight: FontWeight.bold,
-                                                    color: theme
-                                                        .colorScheme
-                                                        .primary,
-                                                  )
-                                            : theme.textTheme.bodySmall
-                                                  ?.copyWith(
-                                                    fontWeight: FontWeight.bold,
-                                                    color: theme
-                                                        .colorScheme
-                                                        .primary,
-                                                  ),
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.bold,
+                                              color: theme.colorScheme.primary,
+                                            ),
                                       ),
                                     ],
                                   ),
@@ -360,9 +331,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ),
                                       Text(
                                         localization.rememberMe,
-                                        style: (context.isTablet)
-                                            ? theme.textTheme.bodyMedium
-                                            : theme.textTheme.bodyLarge,
+                                        style: theme.textTheme.bodyLarge,
                                       ),
                                     ],
                                   ),
@@ -371,22 +340,14 @@ class _LoginScreenState extends State<LoginScreen> {
                                     onPressed: _navigateToForgotPassword,
                                     child: Text(
                                       localization.forgotPassword,
-                                      style: (context.isTablet)
-                                          ? theme.textTheme.bodyMedium
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.w600,
-                                                  color: context
-                                                      .theme
-                                                      .colorScheme
-                                                      .primary,
-                                                )
-                                          : theme.textTheme.bodyLarge?.copyWith(
-                                              color: context
-                                                  .theme
-                                                  .colorScheme
-                                                  .primary,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                      style: theme.textTheme.bodyLarge
+                                          ?.copyWith(
+                                            color: context
+                                                .theme
+                                                .colorScheme
+                                                .primary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                     ),
                                   ),
                                 ],
@@ -407,22 +368,18 @@ class _LoginScreenState extends State<LoginScreen> {
                                 children: [
                                   Text(
                                     localization.dontHaveAccount,
-                                    style: (context.isTablet)
-                                        ? theme.textTheme.bodyMedium
-                                        : theme.textTheme.bodyLarge,
+                                    style: theme.textTheme.bodyLarge,
                                   ),
                                   const SizedBox(width: 4),
                                   TextButton(
                                     onPressed: _navigateToSignup,
                                     child: Text(
                                       localization.register,
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        decoration: TextDecoration.underline,
-                                        decorationColor:
-                                            theme.colorScheme.primary,
-                                        fontSize: (context.isTablet) ? 16 : 18,
-                                      ),
+                                      style: theme.textTheme.bodyLarge
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                            color: theme.colorScheme.primary,
+                                          ),
                                     ),
                                   ),
                                 ],

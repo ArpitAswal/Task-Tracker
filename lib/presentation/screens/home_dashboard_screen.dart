@@ -120,10 +120,14 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
                         opacity: _fadeAnimation,
                         child: Text(
                           _getTitle(index, _localizations),
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: theme.colorScheme.primary,
-                          ),
+                          style:
+                              (context.isCompact
+                                      ? theme.textTheme.titleLarge
+                                      : theme.textTheme.headlineSmall)
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: theme.colorScheme.primary,
+                                  ),
                           overflow: TextOverflow.ellipsis,
                         ),
                       );

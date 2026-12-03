@@ -112,11 +112,14 @@ class Validators {
   static String? validateName(
     String? value, {
     String? fieldName,
+    String? requiredKey,
     BuildContext? context,
   }) {
     if (value == null || value.trim().isEmpty) {
       if (context != null) {
-        return AppLocalizations.of(context)!.translate('name_required');
+        return AppLocalizations.of(
+          context,
+        )!.translate(requiredKey ?? 'name_required');
       }
       // return '${fieldName ?? 'Name'} is required';
       return 'Name is required';
@@ -148,6 +151,21 @@ class Validators {
       return 'Name contains invalid characters';
     }
 
+    return null;
+  }
+
+  /// Validates optional integer age in the realistic range 1–120.
+  static String? validateAge(String? value, {BuildContext? context}) {
+    if (value == null || value.trim().isEmpty) {
+      return null;
+    }
+    final parsed = int.tryParse(value.trim());
+    if (parsed == null || parsed < 1 || parsed > 120) {
+      if (context != null) {
+        return AppLocalizations.of(context)!.translate('invalid_age');
+      }
+      return 'Enter a valid age (1–120)';
+    }
     return null;
   }
 

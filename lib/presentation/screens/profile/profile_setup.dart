@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:task_tracker/core/localization/app_localizations.dart';
@@ -23,7 +24,15 @@ class ProfileSetup extends StatefulWidget {
   /// If true, the form is pre-filled with existing data for editing
   final bool isEditing;
 
-  const ProfileSetup({super.key, this.isEditing = false});
+  /// True when embedded inside [ProfileScreen] so saving lets AuthProvider
+  /// rebuild into the profile view instead of resetting navigation back to Home tab.
+  final bool embeddedInProfile;
+
+  const ProfileSetup({
+    super.key,
+    this.isEditing = false,
+    this.embeddedInProfile = false,
+  });
 
   @override
   State<ProfileSetup> createState() => _ProfileSetupState();
@@ -39,8 +48,11 @@ class _ProfileSetupState extends State<ProfileSetup>
   final _locationController = TextEditingController();
 
   String? _selectedGender;
+  // Stores Base64-encoded image data or existing network photo URL
   String? _photoBase64;
   File? _selectedImageFile;
+  bool _photoRemoved = false;
+  bool _isEmailLocked = false;
 
   late AnimationController _animController;
   late Animation<double> _fadeAnimation;
@@ -69,20 +81,30 @@ class _ProfileSetupState extends State<ProfileSetup>
     if (!mounted) return;
     final authProvider = context.read<AuthProvider>();
     final user = authProvider.userData;
-    if (user != null) {
-      _emailController.text = user.email;
-      if (widget.isEditing || user.isProfileComplete) {
-        _firstNameController.text = user.firstName ?? '';
-        _lastNameController.text = user.lastName ?? '';
-        _selectedGender = user.gender;
-        if (user.age != null) _ageController.text = user.age.toString();
-        _locationController.text = user.location ?? '';
-        if (user.hasProfilePhoto) {
-          _photoBase64 = user.photoUrl;
-        }
-        if (mounted) setState(() {});
+    final authEmail = authProvider.firebaseAuth?.currentUser?.email ?? '';
+    // Fall back to FirebaseAuth email when Firestore userData is null or lacks email
+    final resolvedEmail = (user != null && user.email.trim().isNotEmpty)
+        ? user.email.trim()
+        : authEmail.trim();
+
+    if (resolvedEmail.isNotEmpty) {
+      _emailController.text = resolvedEmail;
+      _isEmailLocked = true;
+    }
+
+    if (user != null && (widget.isEditing || user.isProfileComplete)) {
+      _firstNameController.text = user.firstName ?? '';
+      _lastNameController.text = user.lastName ?? '';
+      _selectedGender = user.gender;
+      if (user.age != null) _ageController.text = user.age.toString();
+      _locationController.text = user.location ?? '';
+      if (user.hasProfilePhoto) {
+        _photoBase64 = user.photoUrl;
+        _photoRemoved = false;
       }
     }
+
+    if (mounted) setState(() {});
   }
 
   @override
@@ -115,6 +137,7 @@ class _ProfileSetupState extends State<ProfileSetup>
         setState(() {
           _selectedImageFile = file;
           _photoBase64 = base64Encode(bytes);
+          _photoRemoved = false;
         });
       }
     } catch (e) {
@@ -122,6 +145,15 @@ class _ProfileSetupState extends State<ProfileSetup>
         context.showErrorToast(e.toString());
       }
     }
+  }
+
+  /// Clears the selected or existing profile photo and marks it removed for save.
+  void _removePhoto() {
+    setState(() {
+      _selectedImageFile = null;
+      _photoBase64 = null;
+      _photoRemoved = true;
+    });
   }
 
   void _showImageSourceSheet() {
@@ -132,10 +164,13 @@ class _ProfileSetupState extends State<ProfileSetup>
       context: context,
       backgroundColor: theme.cardTheme.color,
       enableDrag: true,
-      isDismissible: false,
+      // Allow users to dismiss the picker sheet by tapping outside
+      isDismissible: true,
       showDragHandle: true,
       useSafeArea: true,
-      constraints: const BoxConstraints(maxWidth: double.infinity),
+      constraints: BoxConstraints(
+        maxWidth: context.isCompact ? double.infinity : 520,
+      ),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -248,6 +283,7 @@ class _ProfileSetupState extends State<ProfileSetup>
             : _lastNameController.text.trim(),
         email: _emailController.text.trim(),
         photoUrl: _photoBase64,
+        removePhoto: _photoRemoved,
         gender: _selectedGender,
         age: _ageController.text.trim().isEmpty
             ? null
@@ -265,7 +301,7 @@ class _ProfileSetupState extends State<ProfileSetup>
         );
         if (widget.isEditing && Navigator.of(context).canPop()) {
           Navigator.of(context).pop();
-        } else {
+        } else if (!widget.embeddedInProfile) {
           AppRoutes.navigateAndRemoveUntil(context, AppRoutes.home);
         }
       } else {
@@ -291,9 +327,11 @@ class _ProfileSetupState extends State<ProfileSetup>
           ? AppBar(
               title: Text(
                 loc?.translate('edit_profile') ?? 'Edit Profile',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                style:
+                    (isCompact
+                            ? theme.textTheme.titleLarge
+                            : theme.textTheme.headlineSmall)
+                        ?.copyWith(fontWeight: FontWeight.bold),
               ),
               centerTitle: true,
               elevation: 0,
@@ -333,7 +371,7 @@ class _ProfileSetupState extends State<ProfileSetup>
                                     Text(
                                       loc?.translate('profile_setup_title') ??
                                           'Set Up Your Profile',
-                                      style: theme.textTheme.headlineSmall
+                                      style: theme.textTheme.headlineMedium
                                           ?.copyWith(
                                             fontWeight: FontWeight.bold,
                                             color: theme.colorScheme.primary,
@@ -344,7 +382,11 @@ class _ProfileSetupState extends State<ProfileSetup>
                                     Text(
                                       loc?.translate('user-profile-error') ??
                                           "Let's set up your profile!",
-                                      style: theme.textTheme.bodyMedium,
+                                      style: theme.textTheme.bodyLarge
+                                          ?.copyWith(
+                                            color: theme.colorScheme.onSurface
+                                                .withValues(alpha: 0.72),
+                                          ),
                                       textAlign: TextAlign.center,
                                     ),
                                     const SizedBox(height: 32),
@@ -415,16 +457,32 @@ class _ProfileSetupState extends State<ProfileSetup>
                             Text(
                               loc?.translate('profile_setup_title') ??
                                   'Set Up Your Profile',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: theme.colorScheme.primary,
-                              ),
+                              style:
+                                  (isShort
+                                          ? theme.textTheme.titleLarge
+                                          : (isCompact
+                                                ? theme.textTheme.headlineSmall
+                                                : theme
+                                                      .textTheme
+                                                      .headlineMedium))
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                              textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 6),
                             Text(
                               loc?.translate('user-profile-error') ??
                                   "Let's set up your profile!",
-                              style: theme.textTheme.labelLarge,
+                              style:
+                                  (isCompact
+                                          ? theme.textTheme.bodyMedium
+                                          : theme.textTheme.bodyLarge)
+                                      ?.copyWith(
+                                        color: theme.colorScheme.onSurface
+                                            .withValues(alpha: 0.72),
+                                      ),
                               textAlign: TextAlign.center,
                             ),
                             SizedBox(height: isShort ? 12 : 16),
@@ -465,9 +523,10 @@ class _ProfileSetupState extends State<ProfileSetup>
           controller: _firstNameController,
           label: loc?.translate('first_name') ?? 'First Name',
           prefixIcon: Icons.person_outline_rounded,
-          validator: (val) => Validators.validateRequired(
+          textCapitalization: TextCapitalization.words,
+          validator: (val) => Validators.validateName(
             val,
-            fieldName: 'First Name',
+            requiredKey: 'first_name_required',
             context: context,
           ),
         ),
@@ -476,13 +535,23 @@ class _ProfileSetupState extends State<ProfileSetup>
           controller: _lastNameController,
           label: loc?.translate('last_name') ?? 'Last Name',
           prefixIcon: Icons.person_outline_rounded,
+          textCapitalization: TextCapitalization.words,
         ),
         textFieldSpace(),
+        // Email stays locked to the authenticated Firebase Auth account while still running validEmail check
         context.themedTextField(
           controller: _emailController,
           label: loc?.translate('email') ?? 'Email',
           prefixIcon: Icons.email_outlined,
           keyboardType: TextInputType.emailAddress,
+          readOnly: _isEmailLocked,
+          suffixIcon: _isEmailLocked
+              ? Icon(
+                  Icons.lock_outline_rounded,
+                  size: 18,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
+                )
+              : null,
           validator: (val) => Validators.validateEmail(
             val,
             errorMessage:
@@ -499,16 +568,88 @@ class _ProfileSetupState extends State<ProfileSetup>
           prefixIcon: Icons.cake_outlined,
           keyboardType: TextInputType.number,
           hint: loc?.translate('enter_age') ?? 'Enter your age',
+          maxLength: 3,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          validator: (val) => Validators.validateAge(val, context: context),
         ),
         textFieldSpace(),
         context.themedTextField(
           controller: _locationController,
           label: loc?.translate('location') ?? 'Location',
           prefixIcon: Icons.location_on_outlined,
+          textCapitalization: TextCapitalization.words,
           hint: loc?.translate('enter_location') ?? 'Enter your location',
         ),
       ],
     );
+  }
+
+  /// Renders the photo placeholder with localized tap prompt.
+  Widget _buildEmptyPhotoPlaceholder(AppLocalizations? loc, ThemeData theme) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(
+          Icons.add_a_photo_rounded,
+          size: context.isTablet ? 42 : 34,
+          color: (context.isDarkMode)
+              ? theme.colorScheme.onPrimary
+              : theme.colorScheme.primary.withValues(alpha: 0.6),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: Text(
+            loc?.translate('tap_to_add_photo') ?? 'Tap to add photo',
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontSize: context.isCompact ? 10 : 11,
+              color: (context.isDarkMode)
+                  ? theme.colorScheme.onPrimary
+                  : theme.colorScheme.primary,
+              fontWeight: FontWeight.w500,
+            ),
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Decodes Base64 photo strings safely and falls back to Image.network for URLs.
+  Widget _buildStoredPhotoContent(
+    String photoData,
+    double size,
+    AppLocalizations? loc,
+    ThemeData theme,
+  ) {
+    if (photoData.startsWith('http://') || photoData.startsWith('https://')) {
+      return Image.network(
+        photoData,
+        fit: BoxFit.cover,
+        width: size,
+        height: size,
+        errorBuilder: (_, __, ___) => _buildEmptyPhotoPlaceholder(loc, theme),
+      );
+    }
+    try {
+      final bytes = base64Decode(photoData);
+      return Image.memory(
+        bytes,
+        fit: BoxFit.cover,
+        width: size,
+        height: size,
+        errorBuilder: (_, __, ___) => _buildEmptyPhotoPlaceholder(loc, theme),
+      );
+    } catch (_) {
+      return Image.network(
+        photoData,
+        fit: BoxFit.cover,
+        width: size,
+        height: size,
+        errorBuilder: (_, __, ___) => _buildEmptyPhotoPlaceholder(loc, theme),
+      );
+    }
   }
 
   Widget _buildPhotoSection(
@@ -517,12 +658,19 @@ class _ProfileSetupState extends State<ProfileSetup>
     bool isDark, {
     double size = 112,
   }) {
+    final hasPhoto =
+        _selectedImageFile != null ||
+        (_photoBase64 != null && _photoBase64!.isNotEmpty);
+    final double badgeSize = context.isTablet ? 48 : 36;
+
     return Center(
-      child: GestureDetector(
-        onTap: _showImageSourceSheet,
-        child: Stack(
-          children: [
-            Container(
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // Tapping anywhere on the circle adds or replaces the photo
+          GestureDetector(
+            onTap: _showImageSourceSheet,
+            child: Container(
               width: size,
               height: size,
               decoration: BoxDecoration(
@@ -559,83 +707,78 @@ class _ProfileSetupState extends State<ProfileSetup>
                     ? Image.file(
                         _selectedImageFile!,
                         fit: BoxFit.cover,
-                        width: 120,
-                        height: 120,
+                        width: size,
+                        height: size,
                       )
                     : (_photoBase64 != null && _photoBase64!.isNotEmpty)
-                    ? Image.memory(
-                        base64Decode(_photoBase64!),
-                        fit: BoxFit.cover,
-                        width: 120,
-                        height: 120,
-                      )
-                    : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.add_a_photo_rounded,
-                            size: (context.isTablet) ? 42 : 36,
-                            color: (context.isDarkMode)
-                                ? theme.colorScheme.onPrimary
-                                : theme.colorScheme.primary.withValues(
-                                    alpha: 0.6,
-                                  ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.all(8.0),
-                            child: Text(
-                              loc?.translate('tap_to_add_photo') ??
-                                  'Tap to add',
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: (context.isDarkMode)
+                    ? _buildStoredPhotoContent(_photoBase64!, size, loc, theme)
+                    : _buildEmptyPhotoPlaceholder(loc, theme),
+              ),
+            ),
+          ),
+          // Bottom-right badge switches between Camera (empty) and Remove Photo (when photo exists)
+          Positioned(
+            bottom: 0,
+            right: 0,
+            child: Tooltip(
+              message: hasPhoto
+                  ? (loc?.translate('remove_photo') ?? 'Remove photo')
+                  : (loc?.translate('choose_photo_source') ??
+                        'Choose Photo Source'),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: hasPhoto ? _removePhoto : _showImageSourceSheet,
+                  customBorder: const CircleBorder(),
+                  child: SizedBox(
+                    // Enforce at least 48x48dp touch target around the visible badge
+                    width: 48,
+                    height: 48,
+                    child: Center(
+                      child: Container(
+                        width: badgeSize,
+                        height: badgeSize,
+                        decoration: BoxDecoration(
+                          color: hasPhoto
+                              ? AppColors.error
+                              : ((context.isDarkMode)
                                     ? theme.colorScheme.onPrimary
-                                    : theme.colorScheme.primary,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
+                                    : theme.colorScheme.primary),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: theme.scaffoldBackgroundColor,
+                            width: 2.5,
                           ),
-                        ],
+                          boxShadow: [
+                            BoxShadow(
+                              color:
+                                  (hasPhoto
+                                          ? AppColors.error
+                                          : theme.colorScheme.primary)
+                                      .withValues(alpha: 0.3),
+                              blurRadius: 8,
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          hasPhoto
+                              ? Icons.delete_outline_rounded
+                              : Icons.camera_alt_rounded,
+                          color: hasPhoto
+                              ? Colors.white
+                              : ((context.isDarkMode)
+                                    ? theme.colorScheme.secondary
+                                    : theme.colorScheme.onSecondary),
+                          size: context.isTablet ? 24 : 18,
+                        ),
                       ),
-              ),
-            ),
-            // Camera badge
-            Positioned(
-              bottom: (context.isTablet) ? 8 : 4,
-              right: (context.isTablet) ? 8 : 4,
-              child: Container(
-                width: (context.isTablet) ? 48 : 34,
-                height: (context.isTablet) ? 48 : 34,
-                decoration: BoxDecoration(
-                  color: (context.isDarkMode)
-                      ? theme.colorScheme.onPrimary
-                      : theme.colorScheme.primary,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: (context.isDarkMode)
-                        ? theme.colorScheme.secondary
-                        : theme.colorScheme.onSecondary,
-                    width: 3,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.3),
-                      blurRadius: 8,
                     ),
-                  ],
-                ),
-                child: Icon(
-                  Icons.camera_alt_rounded,
-                  color: (context.isDarkMode)
-                      ? theme.colorScheme.secondary
-                      : theme.colorScheme.onSecondary,
-                  size: (context.isTablet) ? 28 : 16,
+                  ),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -657,6 +800,9 @@ class _ProfileSetupState extends State<ProfileSetup>
 
     return DropdownButtonFormField<String>(
       initialValue: _selectedGender,
+      // Expand dropdown items horizontally so long localized labels never overflow narrow mobile screens
+      isExpanded: true,
+      dropdownColor: context.colorScheme.onSecondary,
       decoration: InputDecoration(
         labelText: loc?.translate('gender') ?? 'Gender',
         prefixIcon: Icon(
@@ -664,9 +810,9 @@ class _ProfileSetupState extends State<ProfileSetup>
           color: theme.colorScheme.primary.withValues(alpha: 0.7),
         ),
         filled: true,
-        fillColor: isDark
-            ? AppColors.darkCardBackground
-            : AppColors.lightCardBackground,
+        // fillColor: isDark
+        //     ? AppColors.darkCardBackground
+        //     : AppColors.lightCardBackground,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide.none,
@@ -690,7 +836,12 @@ class _ProfileSetupState extends State<ProfileSetup>
           .map(
             (g) => DropdownMenuItem<String>(
               value: g['value'],
-              child: Text(g['label']!, style: theme.textTheme.bodyLarge),
+              child: Text(
+                g['label']!,
+                style: theme.textTheme.bodyLarge,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           )
           .toList(),

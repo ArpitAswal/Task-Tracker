@@ -169,11 +169,14 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                                                               .shade300),
                                               child: Text(
                                                 '${i + 1}',
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 12,
-                                                ),
+                                                style: theme
+                                                    .textTheme
+                                                    .labelMedium
+                                                    ?.copyWith(
+                                                      color: Colors.white,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
                                               ),
                                             ),
                                             const SizedBox(width: 12),
@@ -271,9 +274,23 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
 
         if (allUsers.isEmpty) {
           return Center(
-            child: Text(
-              loc?.translate('no_users_found') ?? 'No users found.',
-              style: theme.textTheme.displayMedium,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: context.horizontalPadding,
+              ),
+              child: Text(
+                loc?.translate('no_users_found') ?? 'No users found.',
+                textAlign: TextAlign.center,
+                // Use TitleLarge/HeadlineSmall instead of M3 45px displayMedium for empty state messages
+                style:
+                    (context.isCompact
+                            ? theme.textTheme.titleLarge
+                            : theme.textTheme.headlineSmall)
+                        ?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.primary,
+                        ),
+              ),
             ),
           );
         }
@@ -306,12 +323,25 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
 
         if (displayUsers.isEmpty) {
           return Center(
-            child: Text(
-              _isSearching
-                  ? loc?.translate('index_not_exist') ??
-                        'The searching ranks range does not exist'
-                  : loc?.translate('no_users_found') ?? 'No users found.',
-              style: theme.textTheme.displayMedium,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: context.horizontalPadding,
+              ),
+              child: Text(
+                _isSearching
+                    ? loc?.translate('index_not_exist') ??
+                          'The searching ranks range does not exist'
+                    : loc?.translate('no_users_found') ?? 'No users found.',
+                textAlign: TextAlign.center,
+                style:
+                    (context.isCompact
+                            ? theme.textTheme.titleLarge
+                            : theme.textTheme.headlineSmall)
+                        ?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.primary,
+                        ),
+              ),
             ),
           );
         }
@@ -439,15 +469,19 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
         children: [
           /// Rank
           SizedBox(
-            width: 38,
+            width: context.isCompact ? 38 : 44,
             child: Text(
               '#${index + 1}',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: (theme.brightness == Brightness.dark)
-                    ? AppColors.currentStreakDark
-                    : AppColors.longestStreak,
-              ),
+              style:
+                  (context.isCompact
+                          ? theme.textTheme.titleSmall
+                          : theme.textTheme.titleMedium)
+                      ?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: (theme.brightness == Brightness.dark)
+                            ? AppColors.currentStreakDark
+                            : AppColors.longestStreak,
+                      ),
             ),
           ),
 
@@ -472,11 +506,14 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                     Widget initialsPlaceholder = Center(
                       child: Text(
                         user.initials,
-                        style: TextStyle(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
+                        style:
+                            (context.isCompact
+                                    ? theme.textTheme.titleSmall
+                                    : theme.textTheme.titleMedium)
+                                ?.copyWith(
+                                  color: theme.colorScheme.primary,
+                                  fontWeight: FontWeight.bold,
+                                ),
                       ),
                     );
 
@@ -507,24 +544,32 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
               children: [
                 Text(
                   user.fullName ?? user.firstName ?? '',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: (context.isDarkMode)
-                        ? theme.colorScheme.onPrimary
-                        : theme.colorScheme.primary,
-                  ),
+                  style:
+                      (context.isCompact
+                              ? theme.textTheme.titleMedium
+                              : theme.textTheme.titleLarge)
+                          ?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: (context.isDarkMode)
+                                ? theme.colorScheme.onPrimary
+                                : theme.colorScheme.primary,
+                          ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
                   user.email,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: (context.isDarkMode)
-                        ? theme.colorScheme.onPrimary
-                        : theme.colorScheme.primary,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  style:
+                      (context.isCompact
+                              ? theme.textTheme.bodySmall
+                              : theme.textTheme.bodyMedium)
+                          ?.copyWith(
+                            color: (context.isDarkMode)
+                                ? theme.colorScheme.onPrimary
+                                : theme.colorScheme.primary,
+                            fontWeight: FontWeight.w500,
+                          ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -549,10 +594,16 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
             ),
             child: Text(
               '${user.completedTasksCount}',
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: (context.isDarkMode) ? AppColors.white : AppColors.error,
-                fontWeight: FontWeight.bold,
-              ),
+              style:
+                  (context.isCompact
+                          ? theme.textTheme.labelLarge
+                          : theme.textTheme.titleSmall)
+                      ?.copyWith(
+                        color: (context.isDarkMode)
+                            ? AppColors.white
+                            : AppColors.error,
+                        fontWeight: FontWeight.bold,
+                      ),
             ),
           ),
         ],

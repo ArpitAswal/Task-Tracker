@@ -52,20 +52,28 @@ class TaskFilterEmptyState extends StatelessWidget {
                 loc?.translate('no_matching_tasks') ??
                     'No matching tasks found',
                 textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurface,
-                ),
+                style:
+                    (context.isCompact
+                            ? theme.textTheme.titleMedium
+                            : theme.textTheme.titleLarge)
+                        ?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurface,
+                        ),
               ),
               const SizedBox(height: 8),
               Text(
                 loc?.translate('no_matching_tasks_desc') ??
                     'Try clearing or modifying your filter criteria to see your tasks.',
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurface.withValues(alpha: 0.7),
-                  height: 1.4,
-                ),
+                style:
+                    (context.isCompact
+                            ? theme.textTheme.bodyMedium
+                            : theme.textTheme.bodyLarge)
+                        ?.copyWith(
+                          color: colorScheme.onSurface.withValues(alpha: 0.7),
+                          height: 1.4,
+                        ),
               ),
               SizedBox(height: isShort ? 16 : 24),
               ConstrainedBox(
@@ -75,7 +83,9 @@ class TaskFilterEmptyState extends StatelessWidget {
                   icon: const Icon(Icons.refresh_rounded, size: 20),
                   label: Text(
                     loc?.translate('reset_filters') ?? 'Reset Filters',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(

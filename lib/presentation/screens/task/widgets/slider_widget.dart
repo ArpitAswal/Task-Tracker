@@ -91,10 +91,14 @@ class MySlider extends StatelessWidget {
                 ),
                 title: Text(
                   texts[i],
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
+                  style:
+                      (context.isCompact
+                              ? Theme.of(context).textTheme.titleMedium
+                              : Theme.of(context).textTheme.titleLarge)
+                          ?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
                 ),
                 onTap: () => onItemSelected(i),
               ),

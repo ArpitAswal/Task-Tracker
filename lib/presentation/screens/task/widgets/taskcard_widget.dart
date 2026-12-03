@@ -223,8 +223,9 @@ Widget buildTaskCard(TaskModel task, BuildContext context) {
                           // Dim + strike-through completed titles for visual
                           // clarity without removing the title text
                           color: task.isCompleted
-                              ? (theme.textTheme.titleMedium?.color)
-                                    ?.withValues(alpha: 0.55)
+                              ? theme.colorScheme.onSurface.withValues(
+                                  alpha: 0.55,
+                                )
                               : null,
                           decoration: task.isCompleted
                               ? TextDecoration.lineThrough
@@ -264,10 +265,14 @@ Widget buildTaskCard(TaskModel task, BuildContext context) {
                       task.description!.trim(),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w400,
-                        color: statusColor.withValues(alpha: 0.85),
-                      ),
+                      style:
+                          (isTablet
+                                  ? theme.textTheme.bodyLarge
+                                  : theme.textTheme.bodyMedium)
+                              ?.copyWith(
+                                fontWeight: FontWeight.w400,
+                                color: statusColor.withValues(alpha: 0.85),
+                              ),
                     ),
                   ),
                 ],
@@ -448,11 +453,11 @@ class _Badge extends StatelessWidget {
           const SizedBox(width: 3),
           Text(
             label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w700,
-              fontSize: isTablet ? 12 : 10,
-            ),
+            style:
+                (isTablet
+                        ? Theme.of(context).textTheme.labelMedium
+                        : Theme.of(context).textTheme.labelSmall)
+                    ?.copyWith(color: color, fontWeight: FontWeight.w700),
           ),
         ],
       ),
@@ -495,12 +500,15 @@ class _Chip extends StatelessWidget {
           const SizedBox(width: 3),
           Text(
             label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.2,
-              fontSize: isTablet ? 12 : 10,
-            ),
+            style:
+                (isTablet
+                        ? Theme.of(context).textTheme.labelMedium
+                        : Theme.of(context).textTheme.labelSmall)
+                    ?.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.2,
+                    ),
           ),
         ],
       ),

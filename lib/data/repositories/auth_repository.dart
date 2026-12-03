@@ -215,19 +215,33 @@ class AuthRepository {
     required String uid,
     required Map<String, dynamic> data,
   }) async {
+    if (uid.trim().isEmpty) {
+      throw 'user-profile-error';
+    }
     try {
       await _firestore
           .collection(FirebaseCollections.users)
           .doc(uid)
           .update(data);
-    } catch (e) {
-      debugPrint('updateDocField failed: $e');
-      if (e.toString().contains('Some requested document was not found')) {
-        // Save user data to Firestore
+    } on FirebaseException catch (e) {
+      debugPrint('updateUserProfileData FirebaseException: ${e.code} - $e');
+      if (e.code == 'not-found') {
+        // Fallback merge-set when the Firestore user document does not exist yet
         await _firestore
             .collection(FirebaseCollections.users)
             .doc(uid)
-            .set(data);
+            .set(data, SetOptions(merge: true));
+      } else {
+        rethrow;
+      }
+    } catch (e) {
+      debugPrint('updateDocField failed: $e');
+      if (e.toString().contains('Some requested document was not found')) {
+        // Save user data to Firestore with merge to avoid clobbering existing fields
+        await _firestore
+            .collection(FirebaseCollections.users)
+            .doc(uid)
+            .set(data, SetOptions(merge: true));
       } else {
         rethrow;
       }

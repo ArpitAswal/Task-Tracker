@@ -77,7 +77,7 @@ class CustomTextField extends StatelessWidget {
         labelText: labelText,
         hintText: hintText,
         prefixIcon: prefixIcon != null
-            ? Icon(prefixIcon, size: context.isTablet ? 36 : 22)
+            ? Icon(prefixIcon, size: context.isTablet ? 36 : 22, color: Theme.of(context).colorScheme.surface)
             : null,
         suffixIcon: suffixIcon,
         contentPadding: contentPadding,
@@ -138,6 +138,7 @@ class _PasswordTextFieldState extends State<PasswordTextField> {
           _obscureText
               ? Icons.visibility_outlined
               : Icons.visibility_off_outlined,
+            size: context.isTablet ? 36 : 22, color: Theme.of(context).colorScheme.surface
         ),
         onPressed: _toggleVisibility,
       ),

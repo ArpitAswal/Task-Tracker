@@ -53,7 +53,7 @@ class FilterTriggerButton extends StatelessWidget {
             count: activeCount,
             backgroundColor: colorScheme.primary,
             textColor: colorScheme.onSecondary,
-            textStyle: TextStyle(
+            textStyle: Theme.of(context).textTheme.labelSmall?.copyWith(
               fontSize: isTablet ? 11 : 9,
               fontWeight: FontWeight.bold,
             ),
@@ -318,10 +318,14 @@ class _ActiveFilterChip extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.primary,
-                  ),
+                  style:
+                      (context.isCompact
+                              ? theme.textTheme.labelMedium
+                              : theme.textTheme.labelLarge)
+                          ?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: colorScheme.primary,
+                          ),
                 ),
                 const SizedBox(width: 4),
                 InkWell(
@@ -383,10 +387,14 @@ class _ClearAllChip extends StatelessWidget {
                 const SizedBox(width: 4),
                 Text(
                   label,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.error,
-                  ),
+                  style:
+                      (context.isCompact
+                              ? theme.textTheme.labelMedium
+                              : theme.textTheme.labelLarge)
+                          ?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.error,
+                          ),
                 ),
               ],
             ),

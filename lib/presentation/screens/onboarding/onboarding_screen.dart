@@ -4,6 +4,7 @@ import '../../../core/localization/app_localizations.dart';
 import '../../../core/routes/app_routes.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/services/storage_service.dart';
+import '../../../core/utils/extensions/context_extension.dart';
 import '../../../core/utils/extensions/widget_extensions.dart';
 import '../../../data/models/onboarding_model.dart';
 import 'onboarding_page.dart';
@@ -99,72 +100,104 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final localization = AppLocalizations.of(context)!;
-    final size = MediaQuery.of(context).size;
     final theme = Theme.of(context);
     final isLastPage = _currentPage == _onboardingPages.length - 1;
+    final isShort = context.isShortViewport;
+    final isCompact = context.isCompact;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8.0),
-          child: Column(
-            children: [
-              // Skip button
-              Align(
-                alignment: Alignment.topRight,
-                child: TextButton(
-                  onPressed: _skipOnboarding,
-                  child: Text(localization.translate('skip')),
-                ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: context.isExpanded
+                  ? 960
+                  : (context.isMedium ? 640 : double.infinity),
+            ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: context.horizontalPadding * 0.5,
               ),
-              const SizedBox(height: 16.0),
+              child: Column(
+                children: [
+                  // Skip button with M3 label/title typography and 48dp minimum touch target
+                  Align(
+                    alignment: Alignment.topRight,
+                    child: TextButton(
+                      onPressed: _skipOnboarding,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      child: Text(
+                        localization.translate('skip'),
+                        style:
+                            (isCompact
+                                    ? theme.textTheme.labelLarge
+                                    : theme.textTheme.titleMedium)
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.colorScheme.primary,
+                                ),
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: isShort ? 4.0 : 12.0),
 
-              // PageView with onboarding content
-              Expanded(
-                child: PageView.builder(
-                  controller: _pageController,
-                  onPageChanged: _onPageChanged,
-                  itemCount: _onboardingPages.length,
-                  itemBuilder: (context, index) {
-                    return OnboardingPage(data: _onboardingPages[index]);
-                  },
-                ),
-              ),
+                  // PageView with onboarding content
+                  Expanded(
+                    child: PageView.builder(
+                      controller: _pageController,
+                      onPageChanged: _onPageChanged,
+                      itemCount: _onboardingPages.length,
+                      itemBuilder: (context, index) {
+                        return OnboardingPage(data: _onboardingPages[index]);
+                      },
+                    ),
+                  ),
 
-              const SizedBox(height: 16.0),
-              // Page indicator
-              SmoothPageIndicator(
-                controller: _pageController,
-                count: _onboardingPages.length,
-                effect: WormEffect(
-                  dotHeight: 10,
-                  dotWidth: 10,
-                  activeDotColor: theme.colorScheme.primary,
-                  dotColor: theme.colorScheme.onPrimary,
-                ),
-                onDotClicked: (index) {
-                  _pageController.animateToPage(
-                    index,
-                    duration: AppConstants.mediumDuration,
-                    curve: Curves.easeInOut,
-                  );
-                },
-              ),
+                  SizedBox(height: isShort ? 8.0 : 16.0),
+                  // Page indicator with theme-aware inactive contrast in both light & dark mode
+                  SmoothPageIndicator(
+                    controller: _pageController,
+                    count: _onboardingPages.length,
+                    effect: WormEffect(
+                      dotHeight: 10,
+                      dotWidth: 10,
+                      activeDotColor: theme.colorScheme.primary,
+                      dotColor: theme.colorScheme.primary.withValues(
+                        alpha: 0.25,
+                      ),
+                    ),
+                    onDotClicked: (index) {
+                      _pageController.animateToPage(
+                        index,
+                        duration: AppConstants.mediumDuration,
+                        curve: Curves.easeInOut,
+                      );
+                    },
+                  ),
 
-              // Continue/Get Started button
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 24.0),
-                child: context.themedElevatedButton(
-                  label: isLastPage
-                      ? localization.letsStart
-                      : localization.translate('continue'),
-                  onPressed: _nextPage,
-                  icon: Icons.arrow_forward,
-                  width: size.width * 0.5,
-                ),
+                  // Continue / Get Started button
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      vertical: isShort ? 12.0 : 24.0,
+                    ),
+                    child: context.themedElevatedButton(
+                      label: isLastPage
+                          ? localization.letsStart
+                          : localization.translate('continue'),
+                      onPressed: _nextPage,
+                      icon: Icons.arrow_forward,
+                      width: isCompact
+                          ? (context.screenWidth * 0.65).clamp(200.0, 280.0)
+                          : 280.0,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

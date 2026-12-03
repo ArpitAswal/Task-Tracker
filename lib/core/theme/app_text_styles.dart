@@ -1,200 +1,132 @@
 import 'package:flutter/material.dart';
-import 'app_colors.dart';
 
+/// Material 3 typography definitions for the application.
+///
+/// Follows the Material 3 type scale (`Typography.material2021`) using the
+/// `Poppins` font family without hardcoded `TextStyle.color` values so colors
+/// adapt dynamically from the active [ThemeData.colorScheme].
 class AppTextStyles {
-  // Base Text Style
   static const String fontFamily = 'Poppins';
 
-  // Light Theme Text Styles
-  static TextTheme lightTextTheme = const TextTheme(
-    //display for headings like app name with primary & secondary color
+  /// Canonical Material 3 [TextTheme] shared across light and dark themes.
+  static const TextTheme textTheme = TextTheme(
+    // Display styles — reserved for large hero / splash branding text.
     displayLarge: TextStyle(
-      fontSize: 32,
-      fontWeight: FontWeight.bold,
-      color: AppColors.primaryLightColor,
       fontFamily: fontFamily,
+      fontSize: 57,
+      fontWeight: FontWeight.w400,
+      height: 64 / 57,
+      letterSpacing: -0.25,
     ),
     displayMedium: TextStyle(
-      fontSize: 28,
-      fontWeight: FontWeight.bold,
-      color: AppColors.primaryLightColor,
       fontFamily: fontFamily,
+      fontSize: 45,
+      fontWeight: FontWeight.w400,
+      height: 52 / 45,
+      letterSpacing: 0.0,
     ),
     displaySmall: TextStyle(
-      fontSize: 24,
-      fontWeight: FontWeight.bold,
-      color: AppColors.primaryLightColor,
       fontFamily: fontFamily,
+      fontSize: 36,
+      fontWeight: FontWeight.w400,
+      height: 44 / 36,
+      letterSpacing: 0.0,
     ),
-    //headline for app description or app bar title with primary & secondary text color
+
+    // Headline styles — high-emphasis screen and section headings.
     headlineLarge: TextStyle(
-      fontSize: 22,
-      fontWeight: FontWeight.w600,
-      color: AppColors.lightTextPrimary,
       fontFamily: fontFamily,
+      fontSize: 32,
+      fontWeight: FontWeight.w400,
+      height: 40 / 32,
+      letterSpacing: 0.0,
     ),
     headlineMedium: TextStyle(
-      fontSize: 20,
-      fontWeight: FontWeight.w600,
-      color: AppColors.lightTextPrimary,
       fontFamily: fontFamily,
+      fontSize: 28,
+      fontWeight: FontWeight.w400,
+      height: 36 / 28,
+      letterSpacing: 0.0,
     ),
     headlineSmall: TextStyle(
-      fontSize: 14,
+      fontFamily: fontFamily,
+      fontSize: 24,
       fontWeight: FontWeight.w400,
-      color: AppColors.lightTextSecondary,
-      fontFamily: fontFamily,
+      height: 32 / 24,
+      letterSpacing: 0.0,
     ),
-    // title for buttons text and section heading with different text colors
+
+    // Title styles — medium-emphasis headings, app bars, dialogs, and cards.
     titleLarge: TextStyle(
-      fontSize: 20,
-      fontWeight: FontWeight.w600,
-      color: AppColors.primaryLightColor,
       fontFamily: fontFamily,
+      fontSize: 22,
+      fontWeight: FontWeight.w400,
+      height: 28 / 22,
+      letterSpacing: 0.0,
     ),
     titleMedium: TextStyle(
-      fontSize: 18,
-      fontWeight: FontWeight.w600,
-      color: AppColors.lightTextPrimary,
       fontFamily: fontFamily,
+      fontSize: 16,
+      fontWeight: FontWeight.w500,
+      height: 24 / 16,
+      letterSpacing: 0.15,
     ),
     titleSmall: TextStyle(
-      fontSize: 16,
-      fontWeight: FontWeight.w600,
-      color: AppColors.lightTextPrimary,
       fontFamily: fontFamily,
+      fontSize: 14,
+      fontWeight: FontWeight.w500,
+      height: 20 / 14,
+      letterSpacing: 0.1,
     ),
-    // body for general text with primary & secondary text colors
+
+    // Body styles — primary reading and form content.
     bodyLarge: TextStyle(
-      fontSize: 16,
-      fontWeight: FontWeight.normal,
-      color: AppColors.lightTextPrimary,
       fontFamily: fontFamily,
+      fontSize: 16,
+      fontWeight: FontWeight.w400,
+      height: 24 / 16,
+      letterSpacing: 0.5,
     ),
     bodyMedium: TextStyle(
-      fontSize: 14,
-      fontWeight: FontWeight.normal,
-      color: AppColors.lightTextPrimary,
       fontFamily: fontFamily,
+      fontSize: 14,
+      fontWeight: FontWeight.w400,
+      height: 20 / 14,
+      letterSpacing: 0.25,
     ),
     bodySmall: TextStyle(
-      fontSize: 12,
-      fontWeight: FontWeight.normal,
-      color: AppColors.lightTextSecondary,
       fontFamily: fontFamily,
+      fontSize: 12,
+      fontWeight: FontWeight.w400,
+      height: 16 / 12,
+      letterSpacing: 0.4,
     ),
-    //label for section text with primary & secondary text colors
+
+    // Label styles — buttons, chips, badges, and helper captions.
     labelLarge: TextStyle(
+      fontFamily: fontFamily,
       fontSize: 14,
       fontWeight: FontWeight.w500,
-      color: AppColors.lightTextSecondary,
-      fontFamily: fontFamily,
+      height: 20 / 14,
+      letterSpacing: 0.1,
     ),
     labelMedium: TextStyle(
+      fontFamily: fontFamily,
       fontSize: 12,
       fontWeight: FontWeight.w500,
-      color: AppColors.lightTextPrimary,
-      fontFamily: fontFamily,
+      height: 16 / 12,
+      letterSpacing: 0.5,
     ),
     labelSmall: TextStyle(
-      fontSize: 10,
-      fontWeight: FontWeight.w500,
-      color: AppColors.lightTextSecondary,
       fontFamily: fontFamily,
+      fontSize: 11,
+      fontWeight: FontWeight.w500,
+      height: 16 / 11,
+      letterSpacing: 0.5,
     ),
   );
 
-  // Dark Theme Text Styles
-  static TextTheme darkTextTheme = const TextTheme(
-    displayLarge: TextStyle(
-      fontSize: 32,
-      fontWeight: FontWeight.bold,
-      color: AppColors.primaryDarkColor,
-      fontFamily: fontFamily,
-    ),
-    displayMedium: TextStyle(
-      fontSize: 28,
-      fontWeight: FontWeight.bold,
-      color: AppColors.primaryDarkColor,
-      fontFamily: fontFamily,
-    ),
-    displaySmall: TextStyle(
-      fontSize: 24,
-      fontWeight: FontWeight.bold,
-      color: AppColors.primaryDarkColor,
-      fontFamily: fontFamily,
-    ),
-    headlineLarge: TextStyle(
-      fontSize: 22,
-      fontWeight: FontWeight.w600,
-      color: AppColors.darkTextPrimary,
-      fontFamily: fontFamily,
-    ),
-    headlineMedium: TextStyle(
-      fontSize: 20,
-      fontWeight: FontWeight.w600,
-      color: AppColors.darkTextPrimary,
-      fontFamily: fontFamily,
-    ),
-    headlineSmall: TextStyle(
-      fontSize: 14,
-      fontWeight: FontWeight.w400,
-      color: AppColors.darkTextSecondary,
-      fontFamily: fontFamily,
-    ),
-    titleLarge: TextStyle(
-      fontSize: 20,
-      fontWeight: FontWeight.w600,
-      color: AppColors.primaryDarkColor,
-      fontFamily: fontFamily,
-    ),
-    titleMedium: TextStyle(
-      fontSize: 18,
-      fontWeight: FontWeight.w600,
-      color: AppColors.darkTextPrimary,
-      fontFamily: fontFamily,
-    ),
-    titleSmall: TextStyle(
-      fontSize: 16,
-      fontWeight: FontWeight.w400,
-      color: AppColors.darkTextPrimary,
-      fontFamily: fontFamily,
-    ),
-    bodyLarge: TextStyle(
-      fontSize: 16,
-      fontWeight: FontWeight.normal,
-      color: AppColors.darkTextPrimary,
-      fontFamily: fontFamily,
-    ),
-    bodyMedium: TextStyle(
-      fontSize: 14,
-      fontWeight: FontWeight.normal,
-      color: AppColors.darkTextPrimary,
-      fontFamily: fontFamily,
-    ),
-    bodySmall: TextStyle(
-      fontSize: 12,
-      fontWeight: FontWeight.normal,
-      color: AppColors.darkTextSecondary,
-      fontFamily: fontFamily,
-    ),
-    labelLarge: TextStyle(
-      fontSize: 14,
-      fontWeight: FontWeight.w500,
-      color: AppColors.darkTextSecondary,
-      fontFamily: fontFamily,
-    ),
-    labelMedium: TextStyle(
-      fontSize: 12,
-      fontWeight: FontWeight.w500,
-      color: AppColors.darkTextPrimary,
-      fontFamily: fontFamily,
-    ),
-    labelSmall: TextStyle(
-      fontSize: 10,
-      fontWeight: FontWeight.w500,
-      color: AppColors.darkTextSecondary,
-      fontFamily: fontFamily,
-    ),
-  );
+  // Kept for backwards compatibility with theme references; shares the colorless M3 scale.
+  static const TextTheme lightTextTheme = textTheme;
+  static const TextTheme darkTextTheme = textTheme;
 }

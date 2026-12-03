@@ -175,58 +175,44 @@ class _SignupScreenState extends State<SignupScreen> {
                               // Title
                               Text(
                                 localization.signupTitle,
-                                style: theme.textTheme.displayMedium,
+                                style: theme.textTheme.displaySmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
 
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 8),
 
                               // Subtitle
-                              RichText(
-                                textAlign: TextAlign.center,
-                                text: TextSpan(
-                                  text: localization.signupSubtitle,
-                                  style: (context.isTablet)
-                                      ? theme.textTheme.titleLarge?.copyWith(
-                                          color:
-                                              theme.textTheme.bodySmall?.color,
-                                          fontWeight: theme
-                                              .textTheme
-                                              .bodySmall
-                                              ?.fontWeight,
-                                        )
-                                      : theme.textTheme.bodySmall,
-                                  children: [
-                                    TextSpan(
-                                      text: ' ${localization.termsService}',
-                                      recognizer: _termsRecognizer,
-                                      style: (context.isTablet)
-                                          ? theme.textTheme.titleLarge
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.bold,
-                                                  color:
-                                                      theme.colorScheme.primary,
-                                                )
-                                          : theme.textTheme.bodySmall?.copyWith(
-                                              fontWeight: FontWeight.bold,
-                                              color: theme.colorScheme.primary,
-                                            ),
-                                    ),
-                                    TextSpan(
-                                      text: ' ${localization.privacyPolicy}',
-                                      recognizer: _privacyRecognizer,
-                                      style: (context.isTablet)
-                                          ? theme.textTheme.titleLarge
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.bold,
-                                                  color:
-                                                      theme.colorScheme.primary,
-                                                )
-                                          : theme.textTheme.bodySmall?.copyWith(
-                                              fontWeight: FontWeight.bold,
-                                              color: theme.colorScheme.primary,
-                                            ),
-                                    ),
-                                  ],
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 36.0,
+                                ),
+                                child: RichText(
+                                  textAlign: TextAlign.center,
+                                  text: TextSpan(
+                                    text: localization.signupSubtitle,
+                                    style: theme.textTheme.bodySmall,
+                                    children: [
+                                      TextSpan(
+                                        text: ' ${localization.termsService} ',
+                                        recognizer: _termsRecognizer,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: theme.colorScheme.primary,
+                                        ),
+                                      ),
+                                      TextSpan(
+                                        text: '& ${localization.privacyPolicy}',
+                                        recognizer: _privacyRecognizer,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: theme.colorScheme.primary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
 
@@ -288,9 +274,7 @@ class _SignupScreenState extends State<SignupScreen> {
                                             ?.copyWith(
                                               color: theme.colorScheme.onSurface
                                                   .withValues(alpha: 0.6),
-                                              fontSize: context.isTablet
-                                                  ? 14
-                                                  : 11,
+
                                             ),
                                       ),
                                     ),
@@ -326,7 +310,6 @@ class _SignupScreenState extends State<SignupScreen> {
                                 onPressed: _handleSignup,
                               ),
 
-                              SizedBox(height: (context.isTablet) ? 8 : 0),
                               // Login Link
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -334,28 +317,22 @@ class _SignupScreenState extends State<SignupScreen> {
                                 children: [
                                   Text(
                                     localization.alreadyHaveAccount,
-                                    style: (context.isTablet)
-                                        ? theme.textTheme.bodyMedium
-                                        : theme.textTheme.bodyLarge,
+                                    style:  theme.textTheme.bodyLarge,
                                   ),
-                                  SizedBox(width: (context.isTablet) ? 8 : 0),
+                                  const SizedBox(width: 4),
                                   TextButton(
                                     onPressed: _navigateToLogin,
                                     child: Text(
                                       localization.translate('login'),
-                                      style: TextStyle(
+                                      style: theme.textTheme.bodyLarge
+                                          ?.copyWith(
                                         fontWeight: FontWeight.bold,
-                                        decoration: TextDecoration.underline,
-                                        decorationColor:
-                                            theme.colorScheme.primary,
+                                        color: theme.colorScheme.primary,
                                       ),
-                                      textAlign: TextAlign.start,
                                     ),
                                   ),
                                 ],
                               ),
-
-                              SizedBox(height: size.height * 0.02),
                             ],
                           ),
                         ),

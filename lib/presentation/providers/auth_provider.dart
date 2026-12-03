@@ -388,11 +388,14 @@ class AuthProvider with ChangeNotifier {
   ///
   /// Updates the user document in TaskTrackerUsers with all provided fields.
   /// Used for both initial profile setup and profile editing.
+  /// Handles recovery when `_userData` is null (missing Firestore doc) and
+  /// supports clearing optional fields or removing the profile photo.
   Future<bool> saveProfileSetup({
     required String firstName,
     String? lastName,
     required String email,
     String? photoUrl,
+    bool removePhoto = false,
     String? gender,
     int? age,
     String? location,
@@ -401,42 +404,106 @@ class AuthProvider with ChangeNotifier {
     _clearError();
 
     try {
-      final displayName = lastName != null && lastName.isNotEmpty
-          ? '$firstName $lastName'
-          : firstName;
-
-      final updates = <String, dynamic>{
-        'firstName': firstName,
-        'lastName': lastName,
-        'email': email,
-        'displayName': displayName,
-        'gender': gender,
-        'age': age,
-        'location': location,
-        'updateAt': DateTime.now(),
-      };
-
-      // Only include photoUrl if provided
-      if (photoUrl != null) {
-        updates['photoUrl'] = photoUrl;
+      // Resolve authenticated user UID even if local _userData failed to load earlier
+      final authUser =
+          _firebaseAuth?.currentUser ?? _authRepository.currentUser;
+      final resolvedUid = (_userData?.uid.isNotEmpty ?? false)
+          ? _userData!.uid
+          : (authUser?.uid ?? '');
+      if (resolvedUid.isEmpty) {
+        throw 'user-profile-error';
       }
 
-      await _authRepository.updateUserProfileData(
-        uid: _userData?.uid ?? _firebaseAuth?.currentUser?.uid ?? '',
-        data: updates,
-      );
+      final trimmedFirst = firstName.trim();
+      final trimmedLast = lastName?.trim();
+      final effectiveLast = (trimmedLast != null && trimmedLast.isNotEmpty)
+          ? trimmedLast
+          : null;
+      final trimmedLocation = location?.trim();
+      final effectiveLocation =
+          (trimmedLocation != null && trimmedLocation.isNotEmpty)
+          ? trimmedLocation
+          : null;
+      final effectiveEmail = email.trim().isNotEmpty
+          ? email.trim()
+          : (_userData?.email.isNotEmpty ?? false
+                ? _userData!.email
+                : (authUser?.email ?? ''));
+      final displayName = effectiveLast != null
+          ? '$trimmedFirst $effectiveLast'
+          : trimmedFirst;
+      final now = DateTime.now();
 
-      // Update local user data
-      _userData = _userData?.copyWith(
-        firstName: firstName,
-        lastName: lastName,
-        email: email,
-        displayName: displayName,
-        photoUrl: photoUrl ?? _userData!.photoUrl,
-        gender: gender,
-        age: age,
-        location: location,
-      );
+      if (_userData == null) {
+        // Bootstrap a complete UserModel so missing Firestore docs receive all required fields
+        final createdUser = UserModel(
+          uid: resolvedUid,
+          email: effectiveEmail,
+          displayName: displayName,
+          photoUrl: removePhoto ? null : photoUrl,
+          createdAt: authUser?.metadata.creationTime ?? now,
+          lastLoginAt: now,
+          isEmailVerified: authUser?.emailVerified ?? false,
+          firstName: trimmedFirst,
+          lastName: effectiveLast,
+          gender: gender,
+          age: age,
+          location: effectiveLocation,
+          currentStreak: 0,
+          longestStreak: 0,
+          updatedAt: now,
+          completedTasksCount: 0,
+        );
+
+        await _authRepository.updateUserProfileData(
+          uid: resolvedUid,
+          data: createdUser.toJson(),
+        );
+        _userData = createdUser;
+      } else {
+        final updates = <String, dynamic>{
+          'firstName': trimmedFirst,
+          'lastName': effectiveLast,
+          'email': effectiveEmail,
+          'displayName': displayName,
+          'gender': gender,
+          'age': age,
+          'location': effectiveLocation,
+          // Use canonical 'updatedAt' key matching UserModel.fromJson
+          'updatedAt': Timestamp.fromDate(now),
+        };
+
+        // Either persist new photo data or explicitly clear photoUrl when removed
+        if (removePhoto) {
+          updates['photoUrl'] = null;
+          _decodedPhotoCache.remove(resolvedUid);
+        } else if (photoUrl != null) {
+          updates['photoUrl'] = photoUrl;
+        }
+
+        await _authRepository.updateUserProfileData(
+          uid: resolvedUid,
+          data: updates,
+        );
+
+        // Update local user state including explicit clears of optional fields
+        _userData = _userData!.copyWith(
+          firstName: trimmedFirst,
+          lastName: effectiveLast,
+          clearLastName: effectiveLast == null,
+          email: effectiveEmail,
+          displayName: displayName,
+          photoUrl: photoUrl,
+          clearPhotoUrl: removePhoto,
+          gender: gender,
+          clearGender: gender == null,
+          age: age,
+          clearAge: age == null,
+          location: effectiveLocation,
+          clearLocation: effectiveLocation == null,
+          updatedAt: now,
+        );
+      }
 
       _setLoading(false);
       notifyListeners();

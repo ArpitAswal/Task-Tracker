@@ -184,10 +184,14 @@ class _EmptyTasksPlaceholder extends StatelessWidget {
                         ? 'No completed tasks yet'
                         : 'No pending tasks yet'),
                 textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurface,
-                ),
+                style:
+                    (context.isCompact
+                            ? theme.textTheme.titleMedium
+                            : theme.textTheme.titleLarge)
+                        ?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurface,
+                        ),
               ),
               const SizedBox(height: 6),
               Text(
@@ -196,10 +200,14 @@ class _EmptyTasksPlaceholder extends StatelessWidget {
                         ? 'Complete a pending task to see your progress here.'
                         : 'Tap the + button below to create your first task.'),
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurface.withValues(alpha: 0.7),
-                  height: 1.4,
-                ),
+                style:
+                    (context.isCompact
+                            ? theme.textTheme.bodyMedium
+                            : theme.textTheme.bodyLarge)
+                        ?.copyWith(
+                          color: colorScheme.onSurface.withValues(alpha: 0.7),
+                          height: 1.4,
+                        ),
               ),
             ],
           ),
